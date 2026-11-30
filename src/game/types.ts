@@ -30,6 +30,8 @@ export interface TileData {
   description: string;
 }
 
+export type AnimalKind = 'panda' | 'fox' | 'rabbit' | 'shiba';
+
 export interface PlayerPalette {
   id: number;
   name: string;
@@ -37,9 +39,59 @@ export interface PlayerPalette {
   accent: string;
 }
 
+export interface CharacterPreset {
+  id: number;
+  kind: AnimalKind;
+  name: string;
+  title: string;
+  color: string;
+  accent: string;
+  /** Reserved path under public/models/ for optional external .glb replacement */
+  glbPath: string;
+}
+
 export const PLAYER_PALETTES: PlayerPalette[] = [
-  { id: 0, name: '蜜桃红', color: '#E88B84', accent: '#C9665E' },
-  { id: 1, name: '晴空蓝', color: '#7FB3D5', accent: '#558EB3' },
-  { id: 2, name: '抹茶绿', color: '#8CC4A1', accent: '#609B76' },
-  { id: 3, name: '奶油黄', color: '#E9C170', accent: '#C59A43' }
+  { id: 0, name: '蜜桃红', color: '#D87A74', accent: '#B85A54' },
+  { id: 1, name: '晴空蓝', color: '#6D9EC0', accent: '#4C7C9E' },
+  { id: 2, name: '抹茶绿', color: '#73A888', accent: '#528667' },
+  { id: 3, name: '琥珀黄', color: '#D9AB5B', accent: '#B5873B' }
+];
+
+export const CHARACTER_PRESETS: CharacterPreset[] = [
+  {
+    id: 0,
+    kind: 'panda',
+    name: '滚滚熊猫',
+    title: '国宝旅人',
+    color: '#D87A74',
+    accent: '#B85A54',
+    glbPath: '/models/panda.glb'
+  },
+  {
+    id: 1,
+    kind: 'fox',
+    name: '赤狐小侠',
+    title: '轻功行者',
+    color: '#6D9EC0',
+    accent: '#4C7C9E',
+    glbPath: '/models/fox.glb'
+  },
+  {
+    id: 2,
+    kind: 'rabbit',
+    name: '玉兔团子',
+    title: '月宫食客',
+    color: '#73A888',
+    accent: '#528667',
+    glbPath: '/models/rabbit.glb'
+  },
+  {
+    id: 3,
+    kind: 'shiba',
+    name: '福气金柴',
+    title: '招财掌柜',
+    color: '#D9AB5B',
+    accent: '#B5873B',
+    glbPath: '/models/shiba.glb'
+  }
 ];

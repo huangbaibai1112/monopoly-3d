@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import type { TileData } from '../game/types';
+import { BOARD_TILES } from '../game/boardData';
+import { CHARACTER_PRESETS, type TileData } from '../game/types';
 import { BoardBuilder } from './BoardBuilder';
+import { CameraDirector, type CameraPose } from './CameraDirector';
+import { PlayerPiece } from './PlayerPiece';
 
 export interface SceneManagerOptions {
   container: HTMLElement;
   onTileSelect?: (tile: TileData | null) => void;
+  onPlayerStep?: (playerId: number, tileId: number) => void;
 }
 
 export class SceneManager {
@@ -14,17 +18,22 @@ export class SceneManager {
   public readonly renderer: THREE.WebGLRenderer;
   public readonly controls: OrbitControls;
   public readonly board: BoardBuilder;
+  public readonly cameraDirector: CameraDirector;
 
   private readonly container: HTMLElement;
   private readonly clock = new THREE.Clock();
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly onTileSelect?: (tile: TileData | null) => void;
+  private readonly onPlayerStep?: (playerId: number, tileId: number) => void;
+
+  private readonly pieces: PlayerPiece[] = [];
+  private activePlayerId = 0;
+  private followingPiece: PlayerPiece | null = null;
+  private speedMultiplier: 1 | 2 = 1;
+  private moving = false;
 
   private readonly defaultTarget = new THREE.Vector3(0, 0.35, 0.0);
-  private readonly targetCamPos = new THREE.Vector3();
-  private readonly targetLookAt = new THREE.Vector3();
-  private isTransitioningCamera = false;
   private autoRotateEnabled = false;
   private animationFrameId: number | null = null;
   private pointerDownPos = { x: 0, y: 0 };
@@ -32,6 +41,7 @@ export class SceneManager {
   constructor(options: SceneManagerOptions) {
     this.container = options.container;
     this.onTileSelect = options.onTileSelect;
+    this.onPlayerStep = options.onPlayerStep;
 
     // 1. Cream tabletop scene
     this.scene = new THREE.Scene();
@@ -56,57 +66,119 @@ export class SceneManager {
 
     // 3. Camera
     this.camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 160);
-    const initialPos = this.getDefaultCameraPosition(width / height);
-    this.camera.position.copy(initialPos);
+    const overview = this.getOverviewPose();
+    this.camera.position.copy(overview.position);
 
     // 4. OrbitControls (user-friendly bounded tabletop orbit)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.copy(this.defaultTarget);
+    this.controls.target.copy(overview.lookAt);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.07;
-    this.controls.maxPolarAngle = Math.PI * 0.43;
+    this.controls.maxPolarAngle = Math.PI * 0.44;
     this.controls.minPolarAngle = Math.PI * 0.14;
-    this.controls.minDistance = 11.5;
+    this.controls.minDistance = 9.5;
     this.controls.maxDistance = 50;
     this.controls.autoRotateSpeed = 0.48;
     this.controls.update();
 
+    // 5. Shortest-arc orbital CameraDirector
+    this.cameraDirector = new CameraDirector(this.camera, this.controls);
     this.controls.addEventListener('start', () => {
-      this.isTransitioningCamera = false;
+      this.cameraDirector.releaseControl();
     });
 
-    // 5. Four-point warm daylight studio lighting for sculpted 3D relief and crisp specular highlights
+    // 6. Four-point warm daylight studio lighting
     this.setupLighting();
 
-    // 6. 3D Monopoly board + Chinese sandbox centerpiece
+    // 7. 3D Monopoly board + Chinese sandbox centerpiece
     const maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
     this.board = new BoardBuilder(maxAnisotropy);
     this.scene.add(this.board.group);
 
-    // 7. Events
+    // 8. Spawn 4 ceramic Q-version animal figurines on Start tile (2x2 anti-overlap layout)
+    this.initPlayerPieces();
+
+    // 9. Events
     window.addEventListener('resize', this.handleResize);
     this.renderer.domElement.addEventListener('pointerdown', this.handlePointerDown);
     this.renderer.domElement.addEventListener('pointerup', this.handlePointerUp);
     this.renderer.domElement.addEventListener('pointermove', this.handlePointerMove);
 
-    // Start loop
+    // Start render loop
     this.animate();
+
+    // Smooth initial camera glide into Player 0's turn view
+    this.setActivePlayer(0, true);
   }
 
-  private getDefaultCameraPosition(aspect: number): THREE.Vector3 {
-    if (aspect < 0.85) {
-      return new THREE.Vector3(17.5, 31.0, 26.0);
+  private initPlayerPieces(): void {
+    const startDir = this.board.getTileForwardDirection(0);
+    const startYaw = Math.atan2(startDir.x, startDir.z) + 0.65;
+
+    for (const preset of CHARACTER_PRESETS) {
+      const piece = new PlayerPiece(preset);
+      piece.tileId = 0;
+      piece.setFacingYaw(startYaw);
+      this.scene.add(piece.group);
+      this.pieces.push(piece);
     }
-    return new THREE.Vector3(12.6, 19.2, 18.8);
+
+    this.layoutTileOccupancy(0, true);
+  }
+
+  private layoutTileOccupancy(tileId: number, immediate = false): void {
+    const occupants = this.pieces.filter((p) => p.tileId === tileId);
+    const count = occupants.length;
+    occupants.forEach((piece, index) => {
+      const targetPos = this.board.getDynamicSlotPosition(tileId, index, count);
+      piece.setSlotTarget(targetPos, immediate);
+    });
+  }
+
+  private getOverviewPose(): CameraPose {
+    const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
+    if (aspect < 0.85) {
+      return {
+        position: new THREE.Vector3(17.5, 31.0, 26.0),
+        lookAt: this.defaultTarget.clone()
+      };
+    }
+    return {
+      position: new THREE.Vector3(12.6, 19.2, 18.8),
+      lookAt: this.defaultTarget.clone()
+    };
+  }
+
+  private computeTurnCameraPose(tileId: number, focusPoint?: THREE.Vector3): CameraPose {
+    const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
+    const portraitScale = aspect < 0.85 ? 1.32 : 1.0;
+
+    const tileCenter = focusPoint ? focusPoint.clone() : this.board.getTileWorldPosition(tileId);
+    const outward = this.board.getTileOutwardNormal(tileId);
+    const forward = this.board.getTileForwardDirection(tileId);
+
+    // Frame active player in foreground, upcoming cities ahead, and China diorama in background
+    const lookAt = tileCenter
+      .clone()
+      .multiplyScalar(0.66)
+      .add(new THREE.Vector3(0, 0.35, 0).multiplyScalar(0.34))
+      .addScaledVector(forward, 1.35);
+    lookAt.y = 0.65;
+
+    const position = lookAt
+      .clone()
+      .addScaledVector(outward, 11.4 * portraitScale)
+      .addScaledVector(forward, -2.0 * portraitScale)
+      .add(new THREE.Vector3(0, 10.2 * portraitScale, 0));
+
+    return { position, lookAt };
   }
 
   private setupLighting(): void {
-    // Warm cream studio dome + oak table bounce
     const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xead8c0, 1.08);
     hemiLight.position.set(0, 28, 0);
     this.scene.add(hemiLight);
 
-    // Sculptural afternoon key sunlight casting crisp-soft board shadows
     const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.65);
     keyLight.position.set(16, 22, 13);
     keyLight.castShadow = true;
@@ -123,40 +195,142 @@ export class SceneManager {
     keyLight.shadow.radius = 2.6;
     this.scene.add(keyLight);
 
-    // Cool-ivory sky fill from opposite side to carve topographic relief planes
     const fillLight = new THREE.DirectionalLight(0xf2f6fb, 0.56);
     fillLight.position.set(-16, 14, -14);
     this.scene.add(fillLight);
 
-    // Warm champagne rim light catching bevels, glazed roofs, and brass brackets
     const rimLight = new THREE.DirectionalLight(0xffebd0, 0.48);
     rimLight.position.set(-10, 14, 18);
     this.scene.add(rimLight);
   }
 
+  public getPlayers(): PlayerPiece[] {
+    return this.pieces;
+  }
+
+  public getActivePlayerId(): number {
+    return this.activePlayerId;
+  }
+
+  public isMoving(): boolean {
+    return this.moving;
+  }
+
+  public setSpeedMultiplier(multiplier: 1 | 2): void {
+    this.speedMultiplier = multiplier;
+  }
+
+  public getSpeedMultiplier(): 1 | 2 {
+    return this.speedMultiplier;
+  }
+
+  public setActivePlayer(playerId: number, focusCamera = true): void {
+    const validId = ((playerId % this.pieces.length) + this.pieces.length) % this.pieces.length;
+    this.activePlayerId = validId;
+
+    for (const p of this.pieces) {
+      p.setActiveTurn(p.id === validId);
+    }
+
+    if (focusCamera) {
+      this.setAutoRotate(false);
+      const activePiece = this.pieces[validId];
+      const pose = this.computeTurnCameraPose(activePiece.tileId, activePiece.getWorldPosition());
+      this.cameraDirector.transitionTo(pose, 4.8, false);
+    }
+  }
+
+  /**
+   * Moves a player figurine step-by-step with elastic hops, dynamic 2x2 slot rearrangement,
+   * and smooth turn-tracking camera follow.
+   */
+  public async movePlayerSteps(playerId: number, steps: number): Promise<number> {
+    if (this.moving || steps <= 0) return this.pieces[playerId]?.tileId ?? 0;
+
+    const piece = this.pieces[playerId];
+    if (!piece) return 0;
+
+    this.moving = true;
+    this.setAutoRotate(false);
+    this.followingPiece = piece;
+
+    const totalTiles = BOARD_TILES.length;
+
+    try {
+      for (let i = 0; i < steps; i++) {
+        const fromTileId = piece.tileId;
+        const nextTileId = (fromTileId + 1) % totalTiles;
+
+        // Update logical tile ownership before computing new anti-overlap slots
+        piece.tileId = nextTileId;
+
+        // Rearrange remaining occupants on the tile we just left
+        this.layoutTileOccupancy(fromTileId, false);
+
+        // Compute destination slot accounting for existing occupants on nextTileId
+        const destOccupants = this.pieces.filter((p) => p.tileId === nextTileId);
+        const destIdx = destOccupants.indexOf(piece);
+        const destPos = this.board.getDynamicSlotPosition(nextTileId, destIdx, destOccupants.length);
+
+        // Smoothly glide other occupants on destination tile aside to avoid clipping
+        destOccupants.forEach((other, idx) => {
+          if (other !== piece) {
+            const otherPos = this.board.getDynamicSlotPosition(nextTileId, idx, destOccupants.length);
+            other.setSlotTarget(otherPos, false);
+          }
+        });
+
+        await piece.hopTo(destPos, 0.38);
+        this.onPlayerStep?.(playerId, nextTileId);
+      }
+
+      // Face forward direction along the final tile once settled
+      const forwardDir = this.board.getTileForwardDirection(piece.tileId);
+      piece.setFacingYaw(Math.atan2(forwardDir.x, forwardDir.z));
+      this.layoutTileOccupancy(piece.tileId, false);
+
+      // Final gentle framing on the landing tile
+      const finalPose = this.computeTurnCameraPose(piece.tileId, piece.getWorldPosition());
+      this.cameraDirector.stopFollow();
+      this.cameraDirector.transitionTo(finalPose, 4.6, false);
+
+      return piece.tileId;
+    } finally {
+      this.followingPiece = null;
+      this.cameraDirector.stopFollow();
+      this.moving = false;
+    }
+  }
+
   public setAutoRotate(enabled: boolean): void {
     this.autoRotateEnabled = enabled;
     this.controls.autoRotate = enabled;
+    if (enabled) {
+      this.cameraDirector.releaseControl();
+    }
   }
 
   public isAutoRotateEnabled(): boolean {
     return this.autoRotateEnabled;
   }
 
+  /**
+   * "视角复位" button: smoothly orbits back to the active player's turn perspective.
+   */
   public resetCamera(): void {
-    const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
-    this.targetCamPos.copy(this.getDefaultCameraPosition(aspect));
-    this.targetLookAt.copy(this.defaultTarget);
-    this.isTransitioningCamera = true;
+    this.setAutoRotate(false);
+    const activePiece = this.pieces[this.activePlayerId];
+    if (activePiece) {
+      const pose = this.computeTurnCameraPose(activePiece.tileId, activePiece.getWorldPosition());
+      this.cameraDirector.transitionTo(pose, 5.4, false);
+    } else {
+      this.cameraDirector.transitionTo(this.getOverviewPose(), 5.4, false);
+    }
   }
 
-  /**
-   * Smoothly transition camera to any custom target/position (used by Stage 2 turn focus).
-   */
-  public focusCameraOn(position: THREE.Vector3, lookAt: THREE.Vector3): void {
-    this.targetCamPos.copy(position);
-    this.targetLookAt.copy(lookAt);
-    this.isTransitioningCamera = true;
+  public focusOverviewCamera(): void {
+    this.setAutoRotate(false);
+    this.cameraDirector.transitionTo(this.getOverviewPose(), 4.8, false);
   }
 
   public clearTileSelection(): void {
@@ -186,7 +360,7 @@ export class SceneManager {
     const dx = event.clientX - this.pointerDownPos.x;
     const dy = event.clientY - this.pointerDownPos.y;
     if (Math.hypot(dx, dy) > 6) {
-      return; // User dragged camera, not a click
+      return;
     }
 
     const tileId = this.pickTileId(event);
@@ -219,21 +393,19 @@ export class SceneManager {
     const delta = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.elapsedTime;
 
-    if (this.isTransitioningCamera) {
-      const alpha = 1 - Math.exp(-delta * 6.5);
-      this.camera.position.lerp(this.targetCamPos, alpha);
-      this.controls.target.lerp(this.targetLookAt, alpha);
-
-      if (
-        this.camera.position.distanceTo(this.targetCamPos) < 0.04 &&
-        this.controls.target.distanceTo(this.targetLookAt) < 0.04
-      ) {
-        this.camera.position.copy(this.targetCamPos);
-        this.controls.target.copy(this.targetLookAt);
-        this.isTransitioningCamera = false;
-      }
+    for (const piece of this.pieces) {
+      piece.update(delta, elapsed, this.speedMultiplier);
     }
 
+    if (this.followingPiece) {
+      const pose = this.computeTurnCameraPose(
+        this.followingPiece.tileId,
+        this.followingPiece.getWorldPosition()
+      );
+      this.cameraDirector.transitionTo(pose, 4.2 * this.speedMultiplier, true);
+    }
+
+    this.cameraDirector.update(delta);
     this.controls.update();
     this.board.update(delta, elapsed);
     this.renderer.render(this.scene, this.camera);

@@ -1,12 +1,12 @@
 :root {
   --bg-cream: #f7f2ea;
-  --card-surface: rgba(252, 249, 243, 0.9);
-  --card-border: rgba(196, 168, 124, 0.36);
+  --card-surface: rgba(252, 249, 243, 0.92);
+  --card-border: rgba(196, 168, 124, 0.38);
   --gold-accent: #c5a167;
   --text-primary: #2f251e;
   --text-secondary: #7b695a;
-  --accent-warm: #c97f52;
-  --accent-warm-hover: #b66d42;
+  --walnut-primary: #7c5c40;
+  --walnut-hover: #674b33;
   --soft-pill: rgba(235, 224, 206, 0.56);
   --shadow-soft: 0 14px 36px rgba(92, 70, 46, 0.1), 0 2px 8px rgba(92, 70, 46, 0.05);
 }
@@ -71,10 +71,10 @@ body {
 
 .hud-brand {
   position: absolute;
-  top: 20px;
-  left: 20px;
-  padding: 12px 18px;
-  max-width: calc(100vw - 40px);
+  top: 18px;
+  left: 18px;
+  padding: 12px 16px;
+  max-width: calc(100vw - 36px);
 }
 
 .hud-brand-row {
@@ -106,7 +106,7 @@ body {
   letter-spacing: 0.06em;
   color: #846944;
   border: 1px solid rgba(197, 161, 103, 0.45);
-  background: rgba(251, 246, 236, 0.8);
+  background: rgba(251, 246, 236, 0.85);
   padding: 2px 8px;
   border-radius: 4px;
 }
@@ -118,12 +118,158 @@ body {
   color: var(--text-secondary);
 }
 
+/* Lightweight centered top event toast */
+.hud-toast {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.96);
+  border: 1px solid rgba(197, 161, 103, 0.55);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  transition:
+    opacity 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-toast.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, -8px);
+}
+
+/* Right-side 4-animal player roster */
+.player-roster {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  width: 238px;
+  padding: 12px;
+}
+
+.roster-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 4px 8px;
+  border-bottom: 1px solid rgba(197, 161, 103, 0.26);
+  margin-bottom: 8px;
+}
+
+.roster-title {
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+
+.roster-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.roster-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.roster-item {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: rgba(244, 236, 223, 0.45);
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    transform 0.16s ease;
+}
+
+.roster-item:hover {
+  background: rgba(244, 236, 223, 0.85);
+  transform: translateX(-2px);
+}
+
+.roster-item.is-active {
+  background: #fffdf8;
+  border-color: var(--gold-accent);
+  box-shadow: 0 4px 14px rgba(173, 134, 72, 0.16);
+}
+
+.roster-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(255, 253, 248, 0.9);
+}
+
+.roster-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.roster-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roster-loc {
+  font-size: 11px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.roster-turn-pill {
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(226, 213, 193, 0.55);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.roster-item.is-active .roster-turn-pill {
+  background: var(--walnut-primary);
+  color: #fbf7f0;
+}
+
+/* Bottom-right action controls */
 .hud-controls {
   position: absolute;
-  right: 20px;
-  bottom: 20px;
+  right: 18px;
+  bottom: 18px;
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
   pointer-events: auto;
 }
 
@@ -136,7 +282,7 @@ body {
   font-size: 13px;
   font-weight: 600;
   letter-spacing: 0.04em;
-  padding: 10px 18px;
+  padding: 10px 15px;
   border-radius: 10px;
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
@@ -144,17 +290,23 @@ body {
   transition:
     transform 0.16s ease,
     background-color 0.16s ease,
-    border-color 0.16s ease;
+    border-color 0.16s ease,
+    opacity 0.16s ease;
 }
 
-.hud-btn:hover {
+.hud-btn:hover:not(:disabled) {
   transform: translateY(-1px);
   background: #fffdf9;
   border-color: var(--gold-accent);
 }
 
-.hud-btn:active {
+.hud-btn:active:not(:disabled) {
   transform: translateY(0) scale(0.98);
+}
+
+.hud-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .hud-btn.is-active {
@@ -164,22 +316,24 @@ body {
 }
 
 .hud-btn-primary {
-  background: #7c5c40;
-  border-color: #7c5c40;
+  background: var(--walnut-primary);
+  border-color: var(--walnut-primary);
   color: #fbf7f0;
+  padding: 10px 20px;
 }
 
-.hud-btn-primary:hover {
-  background: #674b33;
-  border-color: #674b33;
+.hud-btn-primary:hover:not(:disabled) {
+  background: var(--walnut-hover);
+  border-color: var(--walnut-hover);
 }
 
+/* Tile inspector card positioned cleanly on bottom-left so it never overlaps roster */
 .tile-inspector {
   position: absolute;
-  top: 20px;
-  right: 20px;
-  width: 292px;
-  max-width: calc(100vw - 40px);
+  left: 18px;
+  bottom: 18px;
+  width: 286px;
+  max-width: calc(100vw - 36px);
   overflow: hidden;
   transition:
     opacity 0.2s ease,
@@ -188,7 +342,7 @@ body {
 
 .tile-inspector.is-hidden {
   opacity: 0;
-  transform: translateY(-8px) scale(0.97);
+  transform: translateY(8px) scale(0.97);
   pointer-events: none;
 }
 
@@ -225,7 +379,7 @@ body {
 }
 
 .tile-inspector-body {
-  padding: 16px 18px 18px;
+  padding: 14px 16px 16px;
 }
 
 .tile-inspector-head {
@@ -238,7 +392,7 @@ body {
 .tile-inspector-head h2 {
   margin: 0;
   font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text-primary);
@@ -256,7 +410,7 @@ body {
 
 .tile-inspector-desc {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.55;
   color: var(--text-secondary);
 }
@@ -265,17 +419,17 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
 }
 
 .tile-meta-item {
   background: var(--soft-pill);
   border: 1px solid rgba(197, 161, 103, 0.22);
   border-radius: 8px;
-  padding: 9px 11px;
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .tile-meta-label {
@@ -284,19 +438,19 @@ body {
 }
 
 .tile-meta-value {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
 .tile-tolls {
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 10px;
+  padding-top: 9px;
   border-top: 1px solid rgba(197, 161, 103, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .tile-toll-row {
@@ -312,27 +466,95 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 640px) {
+/* Mobile portrait locked 100dvh layout */
+@media (max-width: 720px) {
   .hud-brand {
-    top: 12px;
-    left: 12px;
-    padding: 10px 14px;
+    top: 10px;
+    left: 10px;
+    padding: 8px 12px;
   }
 
   .hud-title {
-    font-size: 17px;
+    font-size: 16px;
   }
 
-  .tile-inspector {
+  .hud-subtitle {
+    display: none;
+  }
+
+  .hud-toast {
+    top: 56px;
+    font-size: 12px;
+    padding: 7px 14px;
+  }
+
+  .player-roster {
     top: auto;
-    right: 12px;
-    left: 12px;
-    bottom: 68px;
+    right: 10px;
+    left: 10px;
+    bottom: 66px;
     width: auto;
+    padding: 8px;
+  }
+
+  .roster-header {
+    display: none;
+  }
+
+  .roster-list {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+  }
+
+  .roster-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 6px 7px;
+  }
+
+  .roster-name {
+    font-size: 11px;
+  }
+
+  .roster-loc {
+    font-size: 10px;
+  }
+
+  .roster-turn-pill {
+    display: none;
   }
 
   .hud-controls {
-    right: 12px;
-    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .hud-btn {
+    padding: 9px 6px;
+    font-size: 11.5px;
+    flex: 1;
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .hud-btn-compact {
+    flex: 0.65;
+  }
+
+  .hud-btn-primary {
+    flex: 1.45;
+    padding: 9px 10px;
+  }
+
+  .tile-inspector {
+    left: 10px;
+    right: 10px;
+    bottom: 146px;
+    width: auto;
   }
 }

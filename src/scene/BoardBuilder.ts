@@ -450,23 +450,65 @@ export class BoardBuilder {
     return rec.worldCenter.clone();
   }
 
-  public getTileSlotPosition(tileId: number, playerSlot: number): THREE.Vector3 {
+  /**
+   * Returns a dynamic anti-overlap position on a tile based on occupancy count:
+   * - 1 piece: cleanly centered
+   * - 2 pieces: balanced 1x2 side-by-side
+   * - 3-4 pieces: crisp 2x2 grid formation (zero overlap/clipping)
+   */
+  public getDynamicSlotPosition(tileId: number, indexInTile: number, countOnTile: number): THREE.Vector3 {
     const rec = this.tiles.get(tileId);
     if (!rec) return new THREE.Vector3(0, 0.75, 0);
 
-    const offsets: Array<[number, number]> = [
-      [-0.36, 0.22],
-      [0.36, 0.22],
-      [-0.36, -0.22],
-      [0.36, -0.22]
-    ];
-    const [ox, oz] = offsets[playerSlot % 4];
+    let ox = 0;
+    let oz = 0;
+    const isCorner = rec.data.isCorner;
+    const dx = isCorner ? 0.56 : 0.41;
+    const dz = isCorner ? 0.56 : 0.48;
+
+    if (countOnTile <= 1) {
+      ox = 0;
+      oz = 0.08;
+    } else if (countOnTile === 2) {
+      ox = indexInTile === 0 ? -dx : dx;
+      oz = 0.08;
+    } else {
+      const grid: Array<[number, number]> = [
+        [-dx, -dz * 0.62],
+        [dx, -dz * 0.62],
+        [-dx, dz * 0.72],
+        [dx, dz * 0.72]
+      ];
+      [ox, oz] = grid[indexInTile % 4];
+    }
+
     const localOffset = new THREE.Vector3(ox, 0, oz);
     localOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), rec.rotationY);
     return rec.worldCenter.clone().add(localOffset);
   }
 
+  public getTileSlotPosition(tileId: number, playerSlot: number): THREE.Vector3 {
+    return this.getDynamicSlotPosition(tileId, playerSlot, 4);
+  }
+
+  public getTileForwardDirection(tileId: number): THREE.Vector3 {
+    const curr = this.getTileWorldPosition(tileId);
+    const next = this.getTileWorldPosition((tileId + 1) % BOARD_TILES.length);
+    const dir = next.sub(curr);
+    dir.y = 0;
+    return dir.lengthSq() > 0.0001 ? dir.normalize() : new THREE.Vector3(-1, 0, 0);
+  }
+
+  /**
+   * Returns outward-facing horizontal unit vector for turn-based camera alignment.
+   * Smoothly blends corners at 45 degrees so corner camera rotations feel effortless.
+   */
   public getTileOutwardNormal(tileId: number): THREE.Vector3 {
+    if (tileId === 0) return new THREE.Vector3(0.68, 0, 0.74).normalize();
+    if (tileId === 8) return new THREE.Vector3(-0.74, 0, 0.68).normalize();
+    if (tileId === 16) return new THREE.Vector3(-0.68, 0, -0.74).normalize();
+    if (tileId === 24) return new THREE.Vector3(0.74, 0, -0.68).normalize();
+
     const rec = this.tiles.get(tileId);
     if (!rec) return new THREE.Vector3(0, 0, 1);
     const normal = new THREE.Vector3(0, 0, 1);
