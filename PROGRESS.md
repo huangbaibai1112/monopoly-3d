@@ -28,10 +28,10 @@
 
 ## 最近变更记录
 - **阶段 1 视觉质感升级（文创收藏级桌游工艺）**：
-  - 新增 `src/scene/ProceduralMaterials.ts`，程序化生成白橡木纹与凹凸贴图、亚麻桌面纹理、带经纬罗盘与等深线的宋瓷青釉水盘贴图，以及拉丝香槟黄铜材质。
-  - 重构 `src/scene/BoardBuilder.ts`：使用 `RoundedBoxGeometry` 倒角木框、四角拉丝黄铜包角与内圈黄铜嵌条、倒角瓷质格子底座，取代平直素色方块。
-  - 重构 `src/scene/CenterDiorama.ts`：升级为 4 层阶梯等高线微缩中国地形、复脊雕塑山脉、天坛祈年殿风格三层汉白玉圆坛与三檐蓝釉屋顶地标、微缩长城、建筑比例松柏林、祥云薄片与带朱砂印章的黄铜镶边“中国之旅”铭牌。
-  - 升级 `src/scene/TileTextureFactory.ts` 与 `src/styles/main.css`：引入纸张肌理、宋体排印、香槟金细线回纹角饰、单线建筑交通图标及克制的奶油黄铜 HUD 样式；采用四点影棚级定向光，兼顾质感与渲染帧率。
+  - 新增 `src/scene/ProceduralMaterials.ts`，程序化生成白橡木纹与凹凸贴图、亚麻桌面纹理、带经纬罗盘与四壁内凹环境遮蔽的宋瓷青釉水盘、水波微凹凸贴图、石膏地形肌理、桌面底部接触阴影以及拉丝香槟黄铜材质。
+  - 重构 `src/scene/BoardBuilder.ts`：使用 `RoundedBoxGeometry` 倒角木框、四角拉丝黄铜包角与内圈黄铜嵌条、加深格子沟槽对比、香槟金起点底座、桌面柔和接触阴影，并接入鼠标悬停微抬升与边框高亮反馈。
+  - 重构 `src/scene/CenterDiorama.ts`：升级为 4 层石膏肌理阶梯等高线中国地形、复脊雕塑山脉、天坛祈年殿三层汉白玉圆坛与南向阶梯、布达拉宫风格高台宫殿、江南拱桥、东方明珠微缩塔、桂林喀斯特峰林、微缩长城、建筑比例松柏、黄铜地理铆钉、薄片祥云与朱砂印章铭牌。
+  - 升级 `src/scene/TileTextureFactory.ts`、`src/game/boardData.ts` 与 `src/styles/main.css`：优化 8 大区域莫兰迪色阶辨识度，采用细纸纹底、宋体排印、香槟金细线回纹与胡桃棕克制 HUD，无头浏览器实测控制台 0 报错。
 - **阶段 1 完成**：
   - 新增项目工程配置：`package.json`、`tsconfig.json`、`vite.config.ts`、`.gitignore`、`index.html`、`public/models/.gitkeep`。
   - 数据与资源接口：创建 `src/game/types.ts`、`src/game/boardData.ts`（32 格完整《中国之旅》回字形棋盘：21 座中国城市、4 座交通枢纽、起点、休息驿站及机会/命运格）与 `src/assets/modelLoader.ts`（预留 `loadCharacterModel(glbPath)` 接口）。

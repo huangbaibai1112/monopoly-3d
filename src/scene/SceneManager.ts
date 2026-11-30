@@ -178,6 +178,7 @@ export class SceneManager {
 
   private handlePointerMove = (event: PointerEvent): void => {
     const tileId = this.pickTileId(event);
+    this.board.setHoveredTile(tileId);
     this.renderer.domElement.style.cursor = tileId !== null ? 'pointer' : 'grab';
   };
 

@@ -214,14 +214,133 @@ export function createCeladonSeaTexture(maxAnisotropy = 8): THREE.CanvasTexture 
   ctx.restore();
 
   // Delicate double inner border frame
-  ctx.strokeStyle = 'rgba(182, 152, 102, 0.34)';
+  ctx.strokeStyle = 'rgba(182, 152, 102, 0.36)';
   ctx.lineWidth = 3;
   ctx.strokeRect(24, 24, size - 48, size - 48);
+
+  // Soft baked ambient-occlusion vignette along all 4 recessed inner wooden curb walls
+  const aoDepth = 64;
+  const aoTop = ctx.createLinearGradient(0, 0, 0, aoDepth);
+  aoTop.addColorStop(0, 'rgba(66, 86, 84, 0.24)');
+  aoTop.addColorStop(1, 'rgba(66, 86, 84, 0)');
+  ctx.fillStyle = aoTop;
+  ctx.fillRect(0, 0, size, aoDepth);
+
+  const aoBot = ctx.createLinearGradient(0, size, 0, size - aoDepth);
+  aoBot.addColorStop(0, 'rgba(66, 86, 84, 0.24)');
+  aoBot.addColorStop(1, 'rgba(66, 86, 84, 0)');
+  ctx.fillStyle = aoBot;
+  ctx.fillRect(0, size - aoDepth, size, aoDepth);
+
+  const aoLeft = ctx.createLinearGradient(0, 0, aoDepth, 0);
+  aoLeft.addColorStop(0, 'rgba(66, 86, 84, 0.24)');
+  aoLeft.addColorStop(1, 'rgba(66, 86, 84, 0)');
+  ctx.fillStyle = aoLeft;
+  ctx.fillRect(0, 0, aoDepth, size);
+
+  const aoRight = ctx.createLinearGradient(size, 0, size - aoDepth, 0);
+  aoRight.addColorStop(0, 'rgba(66, 86, 84, 0.24)');
+  aoRight.addColorStop(1, 'rgba(66, 86, 84, 0)');
+  ctx.fillStyle = aoRight;
+  ctx.fillRect(size - aoDepth, 0, aoDepth, size);
 
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = Math.min(maxAnisotropy, 16);
   return texture;
+}
+
+/**
+ * Fine silk-water micro-ripple bump map so the celadon sea catches organic shimmer
+ * instead of a harsh flat mirror glare.
+ */
+export function createWaterRippleBumpTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const rand = createSeededRandom(5173);
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 95; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const rx = 10 + rand() * 26;
+    const ry = 3 + rand() * 6;
+    ctx.strokeStyle = rand() > 0.5 ? 'rgba(155, 155, 155, 0.28)' : 'rgba(105, 105, 105, 0.28)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 4);
+  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  return tex;
+}
+
+/**
+ * Fine matte architectural plaster / carved stone bump texture for relief terrain layers.
+ */
+export function createPlasterBumpTexture(maxAnisotropy = 8): THREE.CanvasTexture {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+  const rand = createSeededRandom(3141);
+
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+
+  for (let i = 0; i < 1800; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const v = Math.floor(110 + rand() * 36);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 3);
+  tex.anisotropy = Math.min(maxAnisotropy, 16);
+  return tex;
+}
+
+/**
+ * Soft studio contact ambient-occlusion shadow plane placed underneath the wooden board tray.
+ */
+export function createBoardContactShadowTexture(): THREE.CanvasTexture {
+  const size = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.clearRect(0, 0, size, size);
+  ctx.save();
+  ctx.filter = 'blur(26px)';
+  ctx.fillStyle = 'rgba(72, 52, 34, 0.34)';
+  ctx.fillRect(54, 54, size - 108, size - 108);
+  ctx.restore();
+
+  ctx.save();
+  ctx.filter = 'blur(8px)';
+  ctx.fillStyle = 'rgba(58, 40, 24, 0.28)';
+  ctx.fillRect(66, 66, size - 132, size - 132);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.needsUpdate = true;
+  return tex;
 }
 
 /**
@@ -235,47 +354,4 @@ export function createBrassMaterial(): THREE.MeshStandardMaterial {
     metalness: 0.42,
     roughness: 0.26
   });
-}
-
-/**
- * Generates an instant warm daylight studio softbox equirectangular environment map
- * for crisp brass, celadon glaze, and porcelain highlights without heavy PMREM scene passes.
- */
-export function createStudioEnvTexture(): THREE.CanvasTexture {
-  const w = 256;
-  const h = 128;
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d')!;
-
-  // Smooth warm cream sky-to-tabletop studio dome gradient
-  const grad = ctx.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0.0, '#FFFDF8');
-  grad.addColorStop(0.35, '#FAF3E6');
-  grad.addColorStop(0.55, '#F0E4D2');
-  grad.addColorStop(1.0, '#DFCEB8');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Two bright overhead studio softbox panels for crisp metallic & ceramic specular reflections
-  ctx.fillStyle = 'rgba(255, 253, 246, 0.95)';
-  ctx.beginPath();
-  ctx.ellipse(w * 0.28, h * 0.24, 42, 18, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(255, 248, 232, 0.85)';
-  ctx.beginPath();
-  ctx.ellipse(w * 0.74, h * 0.28, 36, 15, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Subtle cool-ivory window bounce on left horizon
-  ctx.fillStyle = 'rgba(244, 249, 252, 0.7)';
-  ctx.fillRect(w * 0.08, h * 0.42, 46, 20);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.mapping = THREE.EquirectangularReflectionMapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.needsUpdate = true;
-  return texture;
 }

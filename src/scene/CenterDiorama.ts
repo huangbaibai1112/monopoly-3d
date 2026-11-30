@@ -1,5 +1,10 @@
 import * as THREE from 'three';
-import { createBrassMaterial, createCeladonSeaTexture } from './ProceduralMaterials';
+import {
+  createBrassMaterial,
+  createCeladonSeaTexture,
+  createPlasterBumpTexture,
+  createWaterRippleBumpTexture
+} from './ProceduralMaterials';
 import { createCenterPlaqueTexture } from './TileTextureFactory';
 
 interface DriftingMist {
@@ -14,16 +19,19 @@ export class CenterDiorama {
   public readonly group = new THREE.Group();
   private readonly mists: DriftingMist[] = [];
   private readonly brassMat: THREE.MeshStandardMaterial;
+  private readonly plasterBump: THREE.CanvasTexture;
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'CenterDiorama';
     this.brassMat = createBrassMaterial();
+    this.plasterBump = createPlasterBumpTexture(maxAnisotropy);
 
     this.buildSeaBasin(maxAnisotropy);
     this.buildSteppedChinaRelief();
     this.buildRivers();
     this.buildMountainRanges();
     this.buildTempleOfHeaven();
+    this.buildRegionalLandmarks();
     this.buildGreatWall();
     this.buildScaleModelTrees();
     this.buildPlaque(maxAnisotropy);
@@ -32,13 +40,16 @@ export class CenterDiorama {
 
   private buildSeaBasin(maxAnisotropy: number): void {
     const seaTex = createCeladonSeaTexture(maxAnisotropy);
+    const rippleBump = createWaterRippleBumpTexture(maxAnisotropy);
 
-    // Glazed Song-celadon ceramic basin with crisp IBL studio reflection
+    // Satin-glazed Song-celadon ceramic basin with fine silk-water ripple texture (zero harsh glare)
     const seaGeo = new THREE.BoxGeometry(11.92, 0.12, 11.92);
     const seaMat = new THREE.MeshStandardMaterial({
       map: seaTex,
-      roughness: 0.18,
-      metalness: 0.12
+      bumpMap: rippleBump,
+      bumpScale: 0.014,
+      roughness: 0.36,
+      metalness: 0.06
     });
     const seaMesh = new THREE.Mesh(seaGeo, seaMat);
     seaMesh.position.y = 0.24;
@@ -88,8 +99,10 @@ export class CenterDiorama {
 
     const mat = new THREE.MeshStandardMaterial({
       color: colorHex,
-      roughness: 0.72,
-      metalness: 0.03
+      bumpMap: this.plasterBump,
+      bumpScale: 0.008,
+      roughness: 0.74,
+      metalness: 0.02
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(offsetX, yPos, offsetZ);
@@ -407,7 +420,136 @@ export class CenterDiorama {
     finialSpire.position.y = baseY + 1.15;
     temple.add(finialSpire);
 
+    // Miniature south marble ceremonial approach steps on the circular altar
+    const stair1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.36), marbleMat);
+    stair1.position.set(0, 0.05, 0.82);
+    stair1.castShadow = true;
+    const stair2 = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.16, 0.24), marbleMat);
+    stair2.position.set(0, 0.1, 0.72);
+    stair2.castShadow = true;
+    temple.add(stair1, stair2);
+
     this.group.add(temple);
+  }
+
+  /**
+   * Regional architectural micro-landmarks so every corner of the China relief rewards close inspection:
+   * Potala-style highland palace (West), Jiangnan arched bridge + Oriental Pearl spire (East),
+   * Guilin karst cluster (Southwest), and brushed-brass geographic studs.
+   */
+  private buildRegionalLandmarks(): void {
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xf6f1e6, roughness: 0.56 });
+    const cinnabarMat = new THREE.MeshStandardMaterial({ color: 0xbf6358, roughness: 0.54 });
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe6dac7, roughness: 0.68 });
+    const karstMat = new THREE.MeshStandardMaterial({ color: 0x9ebaa6, roughness: 0.72 });
+
+    // 1. Potala-style terraced highland palace on the Tibetan plateau slope
+    const potala = new THREE.Group();
+    potala.position.set(-1.55, 0.82, 0.28);
+    potala.rotation.y = 0.22;
+
+    const whiteBase = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.34), ivoryMat);
+    whiteBase.position.y = 0.12;
+    whiteBase.castShadow = true;
+    whiteBase.receiveShadow = true;
+    potala.add(whiteBase);
+
+    const whiteMid = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.26), ivoryMat);
+    whiteMid.position.set(0.02, 0.31, -0.02);
+    whiteMid.castShadow = true;
+    potala.add(whiteMid);
+
+    const redPalace = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.2), cinnabarMat);
+    redPalace.position.set(0, 0.48, -0.02);
+    redPalace.castShadow = true;
+    potala.add(redPalace);
+
+    const goldRoof = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.04, 0.23), this.brassMat);
+    goldRoof.position.set(0, 0.6, -0.02);
+    potala.add(goldRoof);
+
+    this.group.add(potala);
+
+    // 2. Sleek Oriental Pearl-inspired porcelain & brass coastal spire (Shanghai / East Coast)
+    const pearl = new THREE.Group();
+    pearl.position.set(2.74, 0.44, 0.22);
+
+    const pearlBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.08, 12), stoneMat);
+    pearlBase.position.y = 0.04;
+    pearlBase.castShadow = true;
+    pearl.add(pearlBase);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.042, 0.82, 10), ivoryMat);
+    shaft.position.y = 0.45;
+    shaft.castShadow = true;
+    pearl.add(shaft);
+
+    const lowerSphere = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 12), ivoryMat);
+    lowerSphere.position.y = 0.3;
+    lowerSphere.castShadow = true;
+    pearl.add(lowerSphere);
+
+    const lowerBand = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.012, 8, 20), this.brassMat);
+    lowerBand.rotation.x = Math.PI / 2;
+    lowerBand.position.y = 0.3;
+    pearl.add(lowerBand);
+
+    const upperSphere = new THREE.Mesh(new THREE.SphereGeometry(0.072, 14, 12), ivoryMat);
+    upperSphere.position.y = 0.64;
+    upperSphere.castShadow = true;
+    pearl.add(upperSphere);
+
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.016, 0.28, 8), this.brassMat);
+    antenna.position.y = 0.88;
+    pearl.add(antenna);
+
+    this.group.add(pearl);
+
+    // 3. Delicate Jiangnan arched stone bridge spanning the lower Yangtze ribbon
+    const bridge = new THREE.Group();
+    bridge.position.set(1.92, 0.56, 0.78);
+    bridge.rotation.y = 0.32;
+    const arch = new THREE.Mesh(
+      new THREE.TorusGeometry(0.18, 0.036, 8, 18, Math.PI),
+      stoneMat
+    );
+    arch.scale.set(1.1, 0.65, 1.4);
+    arch.castShadow = true;
+    bridge.add(arch);
+    this.group.add(bridge);
+
+    // 4. Guilin Karst rounded limestone peaks in Southwest lowland
+    const karstGroup = new THREE.Group();
+    const karsts: Array<[number, number, number, number]> = [
+      [0.35, 1.56, 0.16, 0.48],
+      [0.62, 1.72, 0.13, 0.38],
+      [0.14, 1.82, 0.14, 0.36],
+      [0.86, 1.48, 0.12, 0.32]
+    ];
+    for (const [kx, kz, kr, kh] of karsts) {
+      const mound = new THREE.Mesh(new THREE.CapsuleGeometry(kr, kh * 0.55, 6, 10), karstMat);
+      mound.position.set(kx, 0.54 + kh * 0.28, kz);
+      mound.castShadow = true;
+      mound.receiveShadow = true;
+      karstGroup.add(mound);
+    }
+    this.group.add(karstGroup);
+
+    // 5. Minimal brushed-brass geographic survey studs marking iconic hub regions
+    const studGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.05, 14);
+    const studs: Array<[number, number, number]> = [
+      [1.38, 0.58, -1.1], // Beijing / Bohai
+      [2.12, 0.57, 1.52], // Southeast coast
+      [0.85, 0.56, 2.02], // Greater Bay / Guangzhou
+      [-0.42, 0.69, 0.32], // Chengdu / Sichuan basin
+      [2.65, 0.56, -2.18] // Harbin / Northeast
+    ];
+    for (const [sx, sy, sz] of studs) {
+      const stud = new THREE.Mesh(studGeo, this.brassMat);
+      stud.position.set(sx, sy, sz);
+      stud.castShadow = true;
+      this.group.add(stud);
+    }
   }
 
   private buildGreatWall(): void {

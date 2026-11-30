@@ -4,6 +4,7 @@ import { BOARD_TILES } from '../game/boardData';
 import type { TileData } from '../game/types';
 import { CenterDiorama } from './CenterDiorama';
 import {
+  createBoardContactShadowTexture,
   createBrassMaterial,
   createLinenTableTexture,
   createWoodTextures
@@ -35,8 +36,10 @@ export interface TileMeshRecord {
   ownerColor: string | null;
 }
 
-const DEFAULT_BORDER_COLOR = 0xe5d8c4;
-const SELECTED_BORDER_COLOR = 0xd6965e;
+const DEFAULT_BORDER_COLOR = 0xe4d6c0;
+const START_BORDER_COLOR = 0xdcb97a;
+const HOVER_BORDER_COLOR = 0xd8a66e;
+const SELECTED_BORDER_COLOR = 0xc97b4b;
 
 export class BoardBuilder {
   public readonly group = new THREE.Group();
@@ -44,6 +47,7 @@ export class BoardBuilder {
   private readonly tiles = new Map<number, TileMeshRecord>();
   private readonly interactiveMeshes: THREE.Object3D[] = [];
   private selectedTileId: number | null = null;
+  private hoveredTileId: number | null = null;
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'MonopolyBoard';
@@ -71,7 +75,7 @@ export class BoardBuilder {
     table.receiveShadow = true;
     this.group.add(table);
 
-    // Subtle circular travertine/sandstone desk pad framed by a hairline brass ring
+    // Subtle circular travertine/sandstone desk pad
     const matGeo = new THREE.CylinderGeometry(14.5, 14.65, 0.035, 72);
     const matMaterial = new THREE.MeshStandardMaterial({
       color: 0xf1e8da,
@@ -82,6 +86,20 @@ export class BoardBuilder {
     deskMat.position.y = 0.0;
     deskMat.receiveShadow = true;
     this.group.add(deskMat);
+
+    // Soft photographic contact ambient-occlusion shadow directly beneath the wooden board tray
+    const aoTex = createBoardContactShadowTexture();
+    const aoPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(21.6, 21.6),
+      new THREE.MeshBasicMaterial({
+        map: aoTex,
+        transparent: true,
+        depthWrite: false
+      })
+    );
+    aoPlane.rotation.x = -Math.PI / 2;
+    aoPlane.position.y = 0.022;
+    this.group.add(aoPlane);
   }
 
   private buildCraftedWoodenFrame(maxAnisotropy: number): void {
@@ -134,11 +152,11 @@ export class BoardBuilder {
     foot.castShadow = true;
     this.group.add(foot);
 
-    // Warm cream suede/linen recessed deck under the 32 tiles
+    // Warm recessed sandstone groove deck under the 32 tiles for crisp physical tile separation
     const deckGeo = new THREE.BoxGeometry(outerSpan + 0.34, 0.05, outerSpan + 0.34);
     const deckMat = new THREE.MeshStandardMaterial({
-      color: 0xf4ece0,
-      roughness: 0.85,
+      color: 0xe6d8c3,
+      roughness: 0.86,
       metalness: 0.0
     });
     const deck = new THREE.Mesh(deckGeo, deckMat);
@@ -363,9 +381,9 @@ export class BoardBuilder {
 
       // 1. Chamfered ceramic owner-colorable base plinth (shared geometry)
       const borderMaterial = new THREE.MeshStandardMaterial({
-        color: DEFAULT_BORDER_COLOR,
-        roughness: 0.46,
-        metalness: 0.06
+        color: tile.id === 0 ? START_BORDER_COLOR : DEFAULT_BORDER_COLOR,
+        roughness: 0.44,
+        metalness: tile.id === 0 ? 0.16 : 0.06
       });
       const plinth = new THREE.Mesh(tile.isCorner ? cornerPlinthGeo : edgePlinthGeo, borderMaterial);
       plinth.position.y = 0.07;
@@ -477,22 +495,44 @@ export class BoardBuilder {
     }
   }
 
+  public setHoveredTile(tileId: number | null): void {
+    if (this.hoveredTileId === tileId) return;
+    const prevId = this.hoveredTileId;
+    this.hoveredTileId = tileId;
+
+    if (prevId !== null) {
+      const prevRec = this.tiles.get(prevId);
+      if (prevRec) this.refreshTileBorderColor(prevRec);
+    }
+    if (tileId !== null) {
+      const currRec = this.tiles.get(tileId);
+      if (currRec) this.refreshTileBorderColor(currRec);
+    }
+  }
+
   private refreshTileBorderColor(rec: TileMeshRecord): void {
     if (rec.data.id === this.selectedTileId) {
       rec.borderMaterial.color.setHex(SELECTED_BORDER_COLOR);
+    } else if (rec.data.id === this.hoveredTileId) {
+      rec.borderMaterial.color.setHex(HOVER_BORDER_COLOR);
     } else if (rec.ownerColor) {
       rec.borderMaterial.color.set(rec.ownerColor);
     } else {
-      rec.borderMaterial.color.setHex(DEFAULT_BORDER_COLOR);
+      rec.borderMaterial.color.setHex(rec.data.id === 0 ? START_BORDER_COLOR : DEFAULT_BORDER_COLOR);
     }
   }
 
   public update(deltaTime: number, elapsedTime: number): void {
     this.diorama.update(elapsedTime);
 
-    const lerpFactor = Math.min(1, deltaTime * 12);
+    const lerpFactor = Math.min(1, deltaTime * 13);
     for (const rec of this.tiles.values()) {
-      const targetY = rec.data.id === this.selectedTileId ? rec.baseY + 0.14 : rec.baseY;
+      let targetY = rec.baseY;
+      if (rec.data.id === this.selectedTileId) {
+        targetY = rec.baseY + 0.14;
+      } else if (rec.data.id === this.hoveredTileId) {
+        targetY = rec.baseY + 0.055;
+      }
       if (Math.abs(rec.group.position.y - targetY) > 0.0005) {
         rec.group.position.y = THREE.MathUtils.lerp(rec.group.position.y, targetY, lerpFactor);
       }
