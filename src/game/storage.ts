@@ -12,7 +12,7 @@ export interface SavedGameRecord {
   players: PlayerState[];
   properties: Record<number, PropertyState>;
   logs: GameLogEntry[];
-  lastDice: [number, number] | null;
+  lastDice: number | null;
 }
 
 export function saveGameRecord(record: SavedGameRecord): void {
@@ -39,7 +39,8 @@ export function loadGameRecord(): SavedGameRecord | null {
     ) {
       return null;
     }
-    return parsed as SavedGameRecord;
+    const normalizedLastDice = typeof parsed.lastDice === 'number' ? parsed.lastDice : null;
+    return { ...(parsed as SavedGameRecord), lastDice: normalizedLastDice };
   } catch {
     return null;
   }

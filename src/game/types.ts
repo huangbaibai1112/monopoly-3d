@@ -182,6 +182,6 @@ export interface GameSnapshot {
   players: PlayerState[];
   properties: Record<number, PropertyState>;
   logs: GameLogEntry[];
-  lastDice: [number, number] | null;
+  lastDice: number | null;
   rankings: PlayerRankingEntry[] | null;
 }

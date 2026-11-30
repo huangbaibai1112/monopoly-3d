@@ -28,7 +28,7 @@ function createDiceFaceTexture(value: number, maxAnisotropy = 8): THREE.CanvasTe
   // Traditional Chinese dice palette: 1 & 4 in cinnabar red, others in warm espresso
   const isRed = value === 1 || value === 4;
   const pipColor = isRed ? '#C8564B' : '#3A2D24';
-  const pipRadius = value === 1 ? 36 : 22;
+  const pipRadius = value === 1 ? 38 : 22;
 
   const q1 = size * 0.28;
   const q2 = size * 0.5;
@@ -69,13 +69,11 @@ function createDiceFaceTexture(value: number, maxAnisotropy = 8): THREE.CanvasTe
   };
 
   for (const [px, py] of layouts[value] ?? []) {
-    // Subtle concave pip indentation halo
     ctx.beginPath();
     ctx.arc(px + 2, py + 3, pipRadius + 2, 0, Math.PI * 2);
     ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
     ctx.fill();
 
-    // Main enamel pip
     const pipGrad = ctx.createRadialGradient(px - pipRadius * 0.25, py - pipRadius * 0.25, 2, px, py, pipRadius);
     pipGrad.addColorStop(0, isRed ? '#DF6E62' : '#524136');
     pipGrad.addColorStop(1, pipColor);
@@ -92,7 +90,7 @@ function createDiceFaceTexture(value: number, maxAnisotropy = 8): THREE.CanvasTe
 }
 
 /**
- * Returns the exact Euler rotation bringing face value (1..6) onto +Y (upward).
+ * Returns the exact Quaternion bringing face value (1..6) onto +Y (upward).
  * Face order on BoxGeometry: [+X: 3, -X: 4, +Y: 1, -Y: 6, +Z: 2, -Z: 5].
  */
 function getFaceUpQuaternion(value: number, yawOffset: number): THREE.Quaternion {
@@ -109,17 +107,6 @@ function getFaceUpQuaternion(value: number, yawOffset: number): THREE.Quaternion
   return qYaw.multiply(qFace);
 }
 
-interface DieInstance {
-  mesh: THREE.Mesh;
-  shadow: THREE.Mesh;
-  shadowMat: THREE.MeshBasicMaterial;
-  startPos: THREE.Vector3;
-  endPos: THREE.Vector3;
-  startEuler: THREE.Euler;
-  spinTurns: THREE.Vector3;
-  finalQuat: THREE.Quaternion;
-}
-
 interface ActiveRoll {
   elapsed: number;
   throwDuration: number;
@@ -129,11 +116,24 @@ interface ActiveRoll {
   resolve: () => void;
 }
 
+/**
+ * Single sculpted carved-ivory 3D die tailored to the 32-tile Chinese Journey board pacing (1..6 steps).
+ */
 export class DiceController {
   public readonly group = new THREE.Group();
-  private readonly dice: DieInstance[] = [];
+  private readonly mesh: THREE.Mesh;
+  private readonly shadow: THREE.Mesh;
+  private readonly shadowMat: THREE.MeshBasicMaterial;
+
+  private readonly startPos = new THREE.Vector3();
+  private readonly endPos = new THREE.Vector3();
+  private readonly startEuler = new THREE.Euler();
+  private readonly spinTurns = new THREE.Vector3();
+  private readonly finalQuat = new THREE.Quaternion();
+
   private activeRoll: ActiveRoll | null = null;
-  private readonly restY = 0.98; // Cleanly atop the celadon courtyard basin surface
+  private readonly dieSize = 1.04;
+  private readonly restY = 1.08;
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'DiceController';
@@ -150,77 +150,55 @@ export class DiceController {
         })
     );
 
-    const dieGeo = new THREE.BoxGeometry(0.84, 0.84, 0.84);
+    const dieGeo = new THREE.BoxGeometry(this.dieSize, this.dieSize, this.dieSize);
+    this.mesh = new THREE.Mesh(dieGeo, materials);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
+    this.group.add(this.mesh);
 
-    for (let i = 0; i < 2; i++) {
-      const mesh = new THREE.Mesh(dieGeo, materials);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      this.group.add(mesh);
-
-      const shadowMat = new THREE.MeshBasicMaterial({
-        color: 0x3f3024,
-        transparent: true,
-        opacity: 0.26,
-        depthWrite: false
-      });
-      const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.58, 24), shadowMat);
-      shadow.rotation.x = -Math.PI / 2;
-      shadow.position.y = this.restY - 0.41;
-      this.group.add(shadow);
-
-      this.dice.push({
-        mesh,
-        shadow,
-        shadowMat,
-        startPos: new THREE.Vector3(),
-        endPos: new THREE.Vector3(),
-        startEuler: new THREE.Euler(),
-        spinTurns: new THREE.Vector3(),
-        finalQuat: new THREE.Quaternion()
-      });
-    }
+    this.shadowMat = new THREE.MeshBasicMaterial({
+      color: 0x3f3024,
+      transparent: true,
+      opacity: 0.26,
+      depthWrite: false
+    });
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.72, 28), this.shadowMat);
+    this.shadow.rotation.x = -Math.PI / 2;
+    this.shadow.position.y = this.restY - this.dieSize / 2 + 0.01;
+    this.group.add(this.shadow);
   }
 
   /**
-   * Launches two 3D ivory dice into the open southern celadon courtyard clearing,
-   * bouncing realistically and settling cleanly with [d1, d2] face-up.
+   * Launches a single carved-ivory 3D die into the open southern celadon courtyard clearing,
+   * bouncing realistically and settling cleanly with the exact rolled value (1..6) face-up.
    */
-  public roll(d1: number, d2: number): Promise<void> {
+  public roll(value: number): Promise<void> {
     return new Promise((resolve) => {
-      const values = [d1, d2];
-      // Open southern courtyard water clearing (well clear of plaque at x=-1.55 and Temple at z=-0.22)
-      const targets = [
-        new THREE.Vector3(0.85 + (Math.random() - 0.5) * 0.35, this.restY, 3.65 + (Math.random() - 0.5) * 0.3),
-        new THREE.Vector3(2.25 + (Math.random() - 0.5) * 0.35, this.restY, 3.35 + (Math.random() - 0.5) * 0.3)
-      ];
-      const launches = [
-        new THREE.Vector3(-0.9, 5.4, 5.4),
-        new THREE.Vector3(3.4, 5.8, 5.1)
-      ];
+      this.startPos.set(-0.6 + (Math.random() - 0.5) * 0.8, 5.6, 5.4);
+      this.endPos.set(
+        1.5 + (Math.random() - 0.5) * 0.55,
+        this.restY,
+        3.5 + (Math.random() - 0.5) * 0.45
+      );
+      this.startEuler.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      this.spinTurns.set(
+        (2 + Math.floor(Math.random() * 2)) * Math.PI * 2,
+        (1 + Math.floor(Math.random() * 2)) * Math.PI * 2,
+        (2 + Math.floor(Math.random() * 2)) * Math.PI * 2
+      );
+      this.finalQuat.copy(getFaceUpQuaternion(value, (Math.random() - 0.5) * 0.85));
 
-      this.dice.forEach((die, idx) => {
-        die.startPos.copy(launches[idx]);
-        die.endPos.copy(targets[idx]);
-        die.startEuler.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
-        die.spinTurns.set(
-          (2 + Math.floor(Math.random() * 2)) * Math.PI * 2,
-          (1 + Math.floor(Math.random() * 2)) * Math.PI * 2,
-          (2 + Math.floor(Math.random() * 2)) * Math.PI * 2
-        );
-        die.finalQuat.copy(getFaceUpQuaternion(values[idx], (Math.random() - 0.5) * 0.9));
-        die.mesh.position.copy(die.startPos);
-        die.mesh.scale.setScalar(1);
-        die.shadow.position.set(die.startPos.x, this.restY - 0.41, die.startPos.z);
-        die.shadow.scale.setScalar(0.5);
-        die.shadowMat.opacity = 0.08;
-      });
+      this.mesh.position.copy(this.startPos);
+      this.mesh.scale.setScalar(1);
+      this.shadow.position.set(this.startPos.x, this.restY - this.dieSize / 2 + 0.01, this.startPos.z);
+      this.shadow.scale.setScalar(0.5);
+      this.shadowMat.opacity = 0.08;
 
       this.group.visible = true;
       this.activeRoll = {
         elapsed: 0,
-        throwDuration: 0.96,
-        holdDuration: 0.52,
+        throwDuration: 0.92,
+        holdDuration: 0.48,
         fadeDuration: 0.24,
         resolved: false,
         resolve
@@ -228,26 +206,19 @@ export class DiceController {
     });
   }
 
-  /**
-   * 3-bounce vertical trajectory from launch height down to restY (0 at rest).
-   */
   private sampleBounceHeight(t: number, startHeight: number): number {
     if (t < 0.54) {
-      // Initial parabolic fall
       const u = t / 0.54;
       return startHeight * (1 - u * u);
     }
     if (t < 0.78) {
-      // First crisp bounce
       const u = (t - 0.54) / 0.24;
-      return 1.18 * 4 * u * (1 - u);
+      return 1.2 * 4 * u * (1 - u);
     }
     if (t < 0.93) {
-      // Second smaller bounce
       const u = (t - 0.78) / 0.15;
-      return 0.34 * 4 * u * (1 - u);
+      return 0.35 * 4 * u * (1 - u);
     }
-    // Tiny settling micro-bounce
     const u = (t - 0.93) / 0.07;
     return 0.06 * Math.sin(u * Math.PI);
   }
@@ -262,48 +233,38 @@ export class DiceController {
       const t = Math.min(1, roll.elapsed / roll.throwDuration);
       const horizEase = 1 - Math.pow(1 - t, 2.3);
 
-      const qSpin = new THREE.Quaternion();
-      const tmpEuler = new THREE.Euler();
+      const x = THREE.MathUtils.lerp(this.startPos.x, this.endPos.x, horizEase);
+      const z = THREE.MathUtils.lerp(this.startPos.z, this.endPos.z, horizEase);
+      const lift = this.sampleBounceHeight(t, this.startPos.y - this.restY);
+      this.mesh.position.set(x, this.restY + lift, z);
 
-      for (const die of this.dice) {
-        const x = THREE.MathUtils.lerp(die.startPos.x, die.endPos.x, horizEase);
-        const z = THREE.MathUtils.lerp(die.startPos.z, die.endPos.z, horizEase);
-        const lift = this.sampleBounceHeight(t, die.startPos.y - this.restY);
-        die.mesh.position.set(x, this.restY + lift, z);
-
-        // Tumble rapidly during fall, smoothly converge onto exact face-up quaternion
-        if (t < 0.78) {
-          const rotEase = 1 - Math.pow(1 - t / 0.78, 2);
-          tmpEuler.set(
-            die.startEuler.x + die.spinTurns.x * rotEase,
-            die.startEuler.y + die.spinTurns.y * rotEase,
-            die.startEuler.z + die.spinTurns.z * rotEase
-          );
-          qSpin.setFromEuler(tmpEuler);
-          die.mesh.quaternion.copy(qSpin);
-        } else {
-          const settleT = (t - 0.78) / 0.22;
-          const smoothT = 1 - Math.pow(1 - settleT, 3);
-          die.mesh.quaternion.slerp(die.finalQuat, Math.min(1, smoothT * 0.45 + 0.18));
-        }
-
-        // Dynamic contact shadow
-        die.shadow.position.set(x, this.restY - 0.41, z);
-        const airRatio = Math.min(1, lift / 4.2);
-        die.shadow.scale.setScalar(1.0 - airRatio * 0.45);
-        die.shadowMat.opacity = 0.28 * (1 - airRatio * 0.65);
+      if (t < 0.78) {
+        const rotEase = 1 - Math.pow(1 - t / 0.78, 2);
+        const tmpEuler = new THREE.Euler(
+          this.startEuler.x + this.spinTurns.x * rotEase,
+          this.startEuler.y + this.spinTurns.y * rotEase,
+          this.startEuler.z + this.spinTurns.z * rotEase
+        );
+        this.mesh.quaternion.setFromEuler(tmpEuler);
+      } else {
+        const settleT = (t - 0.78) / 0.22;
+        const smoothT = 1 - Math.pow(1 - settleT, 3);
+        this.mesh.quaternion.slerp(this.finalQuat, Math.min(1, smoothT * 0.45 + 0.18));
       }
+
+      this.shadow.position.set(x, this.restY - this.dieSize / 2 + 0.01, z);
+      const airRatio = Math.min(1, lift / 4.2);
+      this.shadow.scale.setScalar(1.0 - airRatio * 0.45);
+      this.shadowMat.opacity = 0.28 * (1 - airRatio * 0.65);
       return;
     }
 
-    // Hold phase: lock cleanly on exact face-up result
     if (roll.elapsed <= roll.throwDuration + roll.holdDuration) {
-      for (const die of this.dice) {
-        die.mesh.position.copy(die.endPos);
-        die.mesh.quaternion.copy(die.finalQuat);
-        die.shadow.scale.setScalar(1);
-        die.shadowMat.opacity = 0.28;
-      }
+      this.mesh.position.copy(this.endPos);
+      this.mesh.quaternion.copy(this.finalQuat);
+      this.shadow.scale.setScalar(1);
+      this.shadowMat.opacity = 0.28;
+
       if (!roll.resolved) {
         roll.resolved = true;
         roll.resolve();
@@ -311,17 +272,14 @@ export class DiceController {
       return;
     }
 
-    // Graceful scale-out fade phase as player begins hopping
     const fadeT = Math.min(
       1,
       (roll.elapsed - roll.throwDuration - roll.holdDuration) / roll.fadeDuration
     );
     const scale = Math.max(0.001, 1 - fadeT * fadeT);
-    for (const die of this.dice) {
-      die.mesh.scale.setScalar(scale);
-      die.shadow.scale.setScalar(scale);
-      die.shadowMat.opacity = 0.28 * (1 - fadeT);
-    }
+    this.mesh.scale.setScalar(scale);
+    this.shadow.scale.setScalar(scale);
+    this.shadowMat.opacity = 0.28 * (1 - fadeT);
 
     if (fadeT >= 1) {
       this.group.visible = false;

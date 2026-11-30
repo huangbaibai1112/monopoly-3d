@@ -252,10 +252,9 @@ export class GameHud {
         ? `第 ${snapshot.round} / ${snapshot.maxRounds} 回合`
         : `第 ${snapshot.round} 回合 · 淘汰制`;
 
-    // Update last dice badge
-    if (snapshot.lastDice) {
-      const [d1, d2] = snapshot.lastDice;
-      this.diceBadgeEl.textContent = `点数 ${d1}+${d2}=${d1 + d2}`;
+    // Update last dice badge (single die 1..6)
+    if (snapshot.lastDice !== null) {
+      this.diceBadgeEl.textContent = `点数 ${snapshot.lastDice}`;
       this.diceBadgeEl.classList.remove('is-hidden');
     } else {
       this.diceBadgeEl.classList.add('is-hidden');

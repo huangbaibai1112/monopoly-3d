@@ -42,7 +42,7 @@ export class GameEngine {
   private maxRounds = 20;
   private activePlayerId = 0;
   private phase: TurnPhase = 'waiting_roll';
-  private lastDice: [number, number] | null = null;
+  private lastDice: number | null = null;
   private rankings: PlayerRankingEntry[] | null = null;
   private actedThisRound = new Set<number>();
 
@@ -118,7 +118,7 @@ export class GameEngine {
     );
     this.logs = [...(saved.logs ?? [])];
     this.nextLogId = this.logs.reduce((acc, item) => Math.max(acc, item.id + 1), 1);
-    this.lastDice = saved.lastDice ? [...saved.lastDice] as [number, number] : null;
+    this.lastDice = typeof saved.lastDice === 'number' ? saved.lastDice : null;
     this.rankings = null;
     this.phase = 'waiting_roll';
 
@@ -156,7 +156,7 @@ export class GameEngine {
         Object.entries(this.properties).map(([k, v]) => [Number(k), { ...v }])
       ),
       logs: this.logs.slice(0, 30),
-      lastDice: this.lastDice ? [...this.lastDice] as [number, number] : null
+      lastDice: this.lastDice
     });
   }
 
@@ -171,7 +171,7 @@ export class GameEngine {
         Object.entries(this.properties).map(([k, v]) => [Number(k), { ...v }])
       ),
       logs: [...this.logs],
-      lastDice: this.lastDice ? [...this.lastDice] as [number, number] : null,
+      lastDice: this.lastDice,
       rankings: this.rankings ? [...this.rankings] : null
     };
   }
@@ -268,18 +268,16 @@ export class GameEngine {
     if (!player || player.bankrupt || this.isStale(version)) return;
 
     this.phase = 'rolling';
-    const d1 = Math.floor(Math.random() * 6) + 1;
-    const d2 = Math.floor(Math.random() * 6) + 1;
-    const total = d1 + d2;
-    this.lastDice = [d1, d2];
+    const rollValue = Math.floor(Math.random() * 6) + 1;
+    this.lastDice = rollValue;
     this.emitState();
 
-    // Roll 3D ivory dice in the southern courtyard
+    // Roll single 3D carved ivory die in the southern courtyard
     soundEffects.playDiceRoll();
-    await this.scene.rollDice3D(d1, d2);
+    await this.scene.rollDice3D(rollValue);
     if (this.isStale(version)) return;
 
-    const rollMsg = `${player.preset.name} 掷出 ${d1} + ${d2} = ${total} 点`;
+    const rollMsg = `${player.preset.name} 掷出 ${rollValue} 点`;
     this.callbacks.onToast(rollMsg);
     this.pushLog(rollMsg, player.preset.color);
 
@@ -287,7 +285,7 @@ export class GameEngine {
     this.phase = 'moving';
     this.emitState();
 
-    await this.movePlayerAndCheckSalary(player, total, 1, true, version);
+    await this.movePlayerAndCheckSalary(player, rollValue, 1, true, version);
     if (this.isStale(version)) return;
 
     // Resolve the landed tile

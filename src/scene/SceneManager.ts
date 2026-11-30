@@ -309,12 +309,12 @@ export class SceneManager {
   }
 
   /**
-   * Frames the central courtyard and throws two 3D carved ivory dice.
+   * Frames the central courtyard and throws a single 3D carved ivory die (1..6).
    */
-  public async rollDice3D(d1: number, d2: number): Promise<void> {
+  public async rollDice3D(value: number): Promise<void> {
     this.setAutoRotate(false);
     this.cameraDirector.transitionTo(this.getDiceRollCameraPose(), 5.5, false);
-    await this.diceController.roll(d1, d2);
+    await this.diceController.roll(value);
   }
 
   /**
