@@ -27,6 +27,11 @@
 - [ ] 实现 `localStorage` 自动存档、主动结束清空记录、Web Audio 轻量音效与静音开关
 
 ## 最近变更记录
+- **阶段 1 视觉质感升级（文创收藏级桌游工艺）**：
+  - 新增 `src/scene/ProceduralMaterials.ts`，程序化生成白橡木纹与凹凸贴图、亚麻桌面纹理、带经纬罗盘与等深线的宋瓷青釉水盘贴图，以及拉丝香槟黄铜材质。
+  - 重构 `src/scene/BoardBuilder.ts`：使用 `RoundedBoxGeometry` 倒角木框、四角拉丝黄铜包角与内圈黄铜嵌条、倒角瓷质格子底座，取代平直素色方块。
+  - 重构 `src/scene/CenterDiorama.ts`：升级为 4 层阶梯等高线微缩中国地形、复脊雕塑山脉、天坛祈年殿风格三层汉白玉圆坛与三檐蓝釉屋顶地标、微缩长城、建筑比例松柏林、祥云薄片与带朱砂印章的黄铜镶边“中国之旅”铭牌。
+  - 升级 `src/scene/TileTextureFactory.ts` 与 `src/styles/main.css`：引入纸张肌理、宋体排印、香槟金细线回纹角饰、单线建筑交通图标及克制的奶油黄铜 HUD 样式；采用四点影棚级定向光，兼顾质感与渲染帧率。
 - **阶段 1 完成**：
   - 新增项目工程配置：`package.json`、`tsconfig.json`、`vite.config.ts`、`.gitignore`、`index.html`、`public/models/.gitkeep`。
   - 数据与资源接口：创建 `src/game/types.ts`、`src/game/boardData.ts`（32 格完整《中国之旅》回字形棋盘：21 座中国城市、4 座交通枢纽、起点、休息驿站及机会/命运格）与 `src/assets/modelLoader.ts`（预留 `loadCharacterModel(glbPath)` 接口）。

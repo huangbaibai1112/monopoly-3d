@@ -1,13 +1,14 @@
 :root {
-  --bg-cream: #faf7f2;
-  --card-surface: rgba(255, 253, 249, 0.94);
-  --card-border: #eadfce;
-  --text-primary: #3f3228;
-  --text-secondary: #837162;
-  --accent-warm: #e29d70;
-  --accent-warm-hover: #d58b5b;
-  --soft-pill: #f5ede1;
-  --shadow-soft: 0 10px 28px rgba(124, 96, 68, 0.12), 0 2px 6px rgba(124, 96, 68, 0.06);
+  --bg-cream: #f7f2ea;
+  --card-surface: rgba(252, 249, 243, 0.9);
+  --card-border: rgba(196, 168, 124, 0.36);
+  --gold-accent: #c5a167;
+  --text-primary: #2f251e;
+  --text-secondary: #7b695a;
+  --accent-warm: #c97f52;
+  --accent-warm-hover: #b66d42;
+  --soft-pill: rgba(235, 224, 206, 0.56);
+  --shadow-soft: 0 14px 36px rgba(92, 70, 46, 0.1), 0 2px 8px rgba(92, 70, 46, 0.05);
 }
 
 *,
@@ -62,61 +63,65 @@ body {
 .hud-card {
   pointer-events: auto;
   background: var(--card-surface);
-  border: 1.5px solid var(--card-border);
-  border-radius: 18px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
   box-shadow: var(--shadow-soft);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(12px);
 }
 
 .hud-brand {
   position: absolute;
-  top: 18px;
-  left: 18px;
-  padding: 12px 16px;
-  max-width: calc(100vw - 36px);
+  top: 20px;
+  left: 20px;
+  padding: 12px 18px;
+  max-width: calc(100vw - 40px);
 }
 
 .hud-brand-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
 
 .hud-brand-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--accent-warm);
+  width: 7px;
+  height: 7px;
+  transform: rotate(45deg);
+  background: var(--gold-accent);
   flex-shrink: 0;
 }
 
 .hud-title {
   margin: 0;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   color: var(--text-primary);
 }
 
 .hud-stage-tag {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 600;
-  color: #7d624a;
-  background: var(--soft-pill);
-  padding: 2px 9px;
-  border-radius: 999px;
+  letter-spacing: 0.06em;
+  color: #846944;
+  border: 1px solid rgba(197, 161, 103, 0.45);
+  background: rgba(251, 246, 236, 0.8);
+  padding: 2px 8px;
+  border-radius: 4px;
 }
 
 .hud-subtitle {
-  margin: 5px 0 0;
+  margin: 6px 0 0;
   font-size: 12px;
+  letter-spacing: 0.02em;
   color: var(--text-secondary);
 }
 
 .hud-controls {
   position: absolute;
-  right: 18px;
-  bottom: 18px;
+  right: 20px;
+  bottom: 20px;
   display: flex;
   gap: 10px;
   pointer-events: auto;
@@ -124,15 +129,17 @@ body {
 
 .hud-btn {
   appearance: none;
-  border: 1.5px solid var(--card-border);
+  border: 1px solid var(--card-border);
   background: var(--card-surface);
   color: var(--text-primary);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 700;
-  padding: 10px 16px;
-  border-radius: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  padding: 10px 18px;
+  border-radius: 10px;
   box-shadow: var(--shadow-soft);
+  backdrop-filter: blur(12px);
   cursor: pointer;
   transition:
     transform 0.16s ease,
@@ -142,7 +149,8 @@ body {
 
 .hud-btn:hover {
   transform: translateY(-1px);
-  background: #fffaf2;
+  background: #fffdf9;
+  border-color: var(--gold-accent);
 }
 
 .hud-btn:active {
@@ -150,28 +158,28 @@ body {
 }
 
 .hud-btn.is-active {
-  border-color: var(--accent-warm);
-  background: #fdf0e4;
-  color: #a95c2d;
+  border-color: var(--gold-accent);
+  background: #f9efe1;
+  color: #8f5732;
 }
 
 .hud-btn-primary {
-  background: var(--accent-warm);
-  border-color: var(--accent-warm);
-  color: #fffdf9;
+  background: #7c5c40;
+  border-color: #7c5c40;
+  color: #fbf7f0;
 }
 
 .hud-btn-primary:hover {
-  background: var(--accent-warm-hover);
-  border-color: var(--accent-warm-hover);
+  background: #674b33;
+  border-color: #674b33;
 }
 
 .tile-inspector {
   position: absolute;
-  top: 18px;
-  right: 18px;
-  width: 288px;
-  max-width: calc(100vw - 36px);
+  top: 20px;
+  right: 20px;
+  width: 292px;
+  max-width: calc(100vw - 40px);
   overflow: hidden;
   transition:
     opacity 0.2s ease,
@@ -191,17 +199,19 @@ body {
   padding: 10px 14px;
   color: #fffdf9;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  border-bottom: 2px solid var(--gold-accent);
 }
 
 .tile-close-btn {
   appearance: none;
   border: none;
-  background: rgba(255, 253, 249, 0.28);
+  background: rgba(255, 253, 249, 0.22);
   color: #fffdf9;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
+  border-radius: 6px;
   font-size: 16px;
   line-height: 1;
   cursor: pointer;
@@ -211,11 +221,11 @@ body {
 }
 
 .tile-close-btn:hover {
-  background: rgba(255, 253, 249, 0.45);
+  background: rgba(255, 253, 249, 0.38);
 }
 
 .tile-inspector-body {
-  padding: 14px 16px 16px;
+  padding: 16px 18px 18px;
 }
 
 .tile-inspector-head {
@@ -227,24 +237,27 @@ body {
 
 .tile-inspector-head h2 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 800;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   color: var(--text-primary);
 }
 
 .tile-index-badge {
-  font-size: 12px;
-  font-weight: 700;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
-  background: var(--soft-pill);
-  padding: 2px 8px;
-  border-radius: 999px;
+  border: 1px solid var(--card-border);
+  padding: 1px 7px;
+  border-radius: 4px;
 }
 
 .tile-inspector-desc {
   margin: 8px 0 0;
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--text-secondary);
 }
 
@@ -252,16 +265,17 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 14px;
 }
 
 .tile-meta-item {
   background: var(--soft-pill);
-  border-radius: 12px;
-  padding: 8px 10px;
+  border: 1px solid rgba(197, 161, 103, 0.22);
+  border-radius: 8px;
+  padding: 9px 11px;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
 }
 
 .tile-meta-label {
@@ -271,17 +285,18 @@ body {
 
 .tile-meta-value {
   font-size: 15px;
-  font-weight: 800;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--text-primary);
 }
 
 .tile-tolls {
-  margin-top: 10px;
+  margin-top: 12px;
   padding-top: 10px;
-  border-top: 1px solid #efe5d7;
+  border-top: 1px solid rgba(197, 161, 103, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .tile-toll-row {
@@ -294,24 +309,25 @@ body {
 .tile-toll-row strong {
   color: var(--text-primary);
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 @media (max-width: 640px) {
   .hud-brand {
     top: 12px;
     left: 12px;
-    padding: 10px 12px;
+    padding: 10px 14px;
   }
 
   .hud-title {
-    font-size: 16px;
+    font-size: 17px;
   }
 
   .tile-inspector {
     top: auto;
     right: 12px;
     left: 12px;
-    bottom: 70px;
+    bottom: 68px;
     width: auto;
   }
 

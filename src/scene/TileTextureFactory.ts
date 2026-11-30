@@ -1,8 +1,35 @@
 import * as THREE from 'three';
 import type { TileData } from '../game/types';
 
-const FONT_FAMILY =
+const SERIF_FONT =
+  '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "PingFang SC", Georgia, serif';
+const SANS_FONT =
   '"PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", system-ui, sans-serif';
+
+const GOLD_FOIL = '#C8A76E';
+const GOLD_SOFT = '#DFC89E';
+const INK_DARK = '#2F251E';
+const INK_MUTED = '#7A6859';
+const PAPER_BASE = '#FBF7F0';
+
+function formatPrice(value: number): string {
+  return `¥ ${value.toLocaleString('en-US')}`;
+}
+
+function drawPaperGrain(ctx: CanvasRenderingContext2D, w: number, h: number, seed: number): void {
+  let s = seed >>> 0;
+  const rand = () => {
+    s = (1664525 * s + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+  for (let i = 0; i < 480; i++) {
+    const x = rand() * w;
+    const y = rand() * h;
+    const alpha = 0.015 + rand() * 0.02;
+    ctx.fillStyle = rand() > 0.5 ? `rgba(160, 134, 102, ${alpha})` : `rgba(255, 255, 255, ${alpha * 1.4})`;
+    ctx.fillRect(x, y, 2 + rand() * 4, 1.5);
+  }
+}
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -22,145 +49,192 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawTopRoundedRect(
+function drawCornerBrackets(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  r: number
+  len: number,
+  color: string
 ): void {
-  const radius = Math.min(r, w / 2, h);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.lineTo(x + w, y + h);
-  ctx.lineTo(x, y + h);
-  ctx.lineTo(x, y + radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
-}
-
-function drawAirplaneIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.rotate(-Math.PI / 6);
-  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.5;
+  ctx.lineCap = 'square';
 
-  // Fuselage
-  drawRoundedRect(ctx, -size * 0.48, -size * 0.1, size * 0.96, size * 0.2, size * 0.1);
-  ctx.fill();
-
-  // Main wings
+  // Top-left
   ctx.beginPath();
-  ctx.moveTo(-size * 0.08, -size * 0.06);
-  ctx.lineTo(-size * 0.22, -size * 0.56);
-  ctx.lineTo(-size * 0.02, -size * 0.56);
-  ctx.lineTo(size * 0.16, -size * 0.06);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.08, size * 0.06);
-  ctx.lineTo(-size * 0.22, size * 0.56);
-  ctx.lineTo(-size * 0.02, size * 0.56);
-  ctx.lineTo(size * 0.16, size * 0.06);
-  ctx.closePath();
-  ctx.fill();
-
-  // Tail fin
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.36, -size * 0.05);
-  ctx.lineTo(-size * 0.5, -size * 0.26);
-  ctx.lineTo(-size * 0.34, -size * 0.26);
-  ctx.lineTo(-size * 0.24, -size * 0.05);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.beginPath();
-  ctx.moveTo(-size * 0.36, size * 0.05);
-  ctx.lineTo(-size * 0.5, size * 0.26);
-  ctx.lineTo(-size * 0.34, size * 0.26);
-  ctx.lineTo(-size * 0.24, size * 0.05);
-  ctx.closePath();
-  ctx.fill();
-
+  ctx.moveTo(x, y + len);
+  ctx.lineTo(x, y);
+  ctx.lineTo(x + len, y);
+  // Top-right
+  ctx.moveTo(x + w - len, y);
+  ctx.lineTo(x + w, y);
+  ctx.lineTo(x + w, y + len);
+  // Bottom-right
+  ctx.moveTo(x + w, y + h - len);
+  ctx.lineTo(x + w, y + h);
+  ctx.lineTo(x + w - len, y + h);
+  // Bottom-left
+  ctx.moveTo(x + len, y + h);
+  ctx.lineTo(x, y + h);
+  ctx.lineTo(x, y + h - len);
+  ctx.stroke();
   ctx.restore();
 }
 
-function drawRailIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
+function drawDiamondDivider(ctx: CanvasRenderingContext2D, cx: number, y: number, halfWidth: number, color: string): void {
   ctx.save();
-  ctx.translate(cx, cy);
-  ctx.fillStyle = color;
-
-  // Train body
-  drawRoundedRect(ctx, -size * 0.34, -size * 0.44, size * 0.68, size * 0.72, size * 0.18);
-  ctx.fill();
-
-  // Windshield
-  ctx.fillStyle = '#FFFDF8';
-  drawRoundedRect(ctx, -size * 0.24, -size * 0.31, size * 0.48, size * 0.26, size * 0.08);
-  ctx.fill();
-
-  // Headlights
-  ctx.beginPath();
-  ctx.arc(-size * 0.16, size * 0.12, size * 0.065, 0, Math.PI * 2);
-  ctx.arc(size * 0.16, size * 0.12, size * 0.065, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Tracks
   ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(4, size * 0.07);
-  ctx.lineCap = 'round';
+  ctx.fillStyle = color;
+  ctx.lineWidth = 2;
+
   ctx.beginPath();
-  ctx.moveTo(-size * 0.22, size * 0.34);
-  ctx.lineTo(-size * 0.34, size * 0.5);
-  ctx.moveTo(size * 0.22, size * 0.34);
-  ctx.lineTo(size * 0.34, size * 0.5);
-  ctx.moveTo(-size * 0.26, size * 0.43);
-  ctx.lineTo(size * 0.26, size * 0.43);
+  ctx.moveTo(cx - halfWidth, y);
+  ctx.lineTo(cx - 12, y);
+  ctx.moveTo(cx + 12, y);
+  ctx.lineTo(cx + halfWidth, y);
   ctx.stroke();
 
+  ctx.beginPath();
+  ctx.moveTo(cx, y - 5);
+  ctx.lineTo(cx + 5, y);
+  ctx.lineTo(cx, y + 5);
+  ctx.lineTo(cx - 5, y);
+  ctx.closePath();
+  ctx.fill();
   ctx.restore();
 }
 
-function drawPavilionIcon(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
+function drawFineAirplane(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.rotate(-Math.PI / 5);
   ctx.fillStyle = color;
 
-  // Roof eaves
+  // Sleek fuselage
   ctx.beginPath();
-  ctx.moveTo(0, -size * 0.48);
-  ctx.quadraticCurveTo(size * 0.24, -size * 0.22, size * 0.54, -size * 0.14);
-  ctx.lineTo(size * 0.46, -size * 0.02);
-  ctx.lineTo(-size * 0.46, -size * 0.02);
-  ctx.lineTo(-size * 0.54, -size * 0.14);
-  ctx.quadraticCurveTo(-size * 0.24, -size * 0.22, 0, -size * 0.48);
+  ctx.ellipse(0, 0, size * 0.48, size * 0.075, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Swept wings
+  ctx.beginPath();
+  ctx.moveTo(size * 0.14, 0);
+  ctx.lineTo(-size * 0.18, -size * 0.52);
+  ctx.lineTo(-size * 0.04, -size * 0.52);
+  ctx.lineTo(size * 0.24, 0);
+  ctx.lineTo(-size * 0.04, size * 0.52);
+  ctx.lineTo(-size * 0.18, size * 0.52);
   ctx.closePath();
   ctx.fill();
 
-  // Pillars
-  ctx.fillRect(-size * 0.32, 0, size * 0.09, size * 0.34);
-  ctx.fillRect(size * 0.23, 0, size * 0.09, size * 0.34);
-
-  // Base platform
-  drawRoundedRect(ctx, -size * 0.44, size * 0.32, size * 0.88, size * 0.14, size * 0.06);
+  // Tail stabilizer
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.3, 0);
+  ctx.lineTo(-size * 0.48, -size * 0.24);
+  ctx.lineTo(-size * 0.38, -size * 0.24);
+  ctx.lineTo(-size * 0.24, 0);
+  ctx.lineTo(-size * 0.38, size * 0.24);
+  ctx.lineTo(-size * 0.48, size * 0.24);
+  ctx.closePath();
   ctx.fill();
-
   ctx.restore();
 }
 
-function drawFourPointStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string): void {
+function drawFineHighSpeedRail(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
   ctx.save();
   ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
   ctx.fillStyle = color;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Streamlined nose shell
+  drawRoundedRect(ctx, -size * 0.3, -size * 0.42, size * 0.6, size * 0.68, size * 0.22);
+  ctx.stroke();
+
+  // Windshield band
+  drawRoundedRect(ctx, -size * 0.2, -size * 0.27, size * 0.4, size * 0.22, size * 0.08);
+  ctx.fill();
+
+  // Dual slender headlamps
+  ctx.beginPath();
+  ctx.arc(-size * 0.14, size * 0.11, size * 0.045, 0, Math.PI * 2);
+  ctx.arc(size * 0.14, size * 0.11, size * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Perspective rails
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.18, size * 0.32);
+  ctx.lineTo(-size * 0.32, size * 0.48);
+  ctx.moveTo(size * 0.18, size * 0.32);
+  ctx.lineTo(size * 0.32, size * 0.48);
+  ctx.moveTo(-size * 0.23, size * 0.41);
+  ctx.lineTo(size * 0.23, size * 0.41);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawFinePavilion(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: number, color: string): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // Double upturned eaves
+  ctx.beginPath();
+  ctx.moveTo(0, -size * 0.48);
+  ctx.quadraticCurveTo(size * 0.2, -size * 0.24, size * 0.52, -size * 0.18);
+  ctx.lineTo(-size * 0.52, -size * 0.18);
+  ctx.quadraticCurveTo(-size * 0.2, -size * 0.24, 0, -size * 0.48);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.36, -size * 0.04);
+  ctx.lineTo(size * 0.36, -size * 0.04);
+  ctx.stroke();
+
+  // Columns
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.26, -size * 0.04);
+  ctx.lineTo(-size * 0.26, size * 0.3);
+  ctx.moveTo(size * 0.26, -size * 0.04);
+  ctx.lineTo(size * 0.26, size * 0.3);
+  ctx.stroke();
+
+  // Marble stepped plinth
+  ctx.beginPath();
+  ctx.moveTo(-size * 0.44, size * 0.32);
+  ctx.lineTo(size * 0.44, size * 0.32);
+  ctx.moveTo(-size * 0.5, size * 0.42);
+  ctx.lineTo(size * 0.5, size * 0.42);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawCompassEmblem(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, color: string): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 3;
+
+  ctx.beginPath();
+  ctx.arc(0, 0, r * 0.96, 0, Math.PI * 2);
+  ctx.stroke();
+
   ctx.beginPath();
   for (let i = 0; i < 8; i++) {
-    const angle = (i * Math.PI) / 4 - Math.PI / 2;
-    const rad = i % 2 === 0 ? r : r * 0.36;
-    const x = Math.cos(angle) * rad;
-    const y = Math.sin(angle) * rad;
+    const a = (i * Math.PI) / 4 - Math.PI / 2;
+    const rad = i % 2 === 0 ? r * 0.78 : r * 0.24;
+    const x = Math.cos(a) * rad;
+    const y = Math.sin(a) * rad;
     if (i === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
@@ -169,319 +243,287 @@ function drawFourPointStar(ctx: CanvasRenderingContext2D, cx: number, cy: number
   ctx.restore();
 }
 
-function drawPricePill(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  y: number,
-  text: string,
-  bgColor = '#F5EDE1',
-  textColor = '#5B4535'
-): void {
-  const pillW = w * 0.72;
-  const pillH = 66;
-  const x = (w - pillW) / 2;
+function drawEditorialPriceFooter(ctx: CanvasRenderingContext2D, w: number, y: number, text: string, color = '#5A4433'): void {
+  const boxW = w * 0.74;
+  const boxH = 62;
+  const x = (w - boxW) / 2;
 
-  drawRoundedRect(ctx, x, y, pillW, pillH, 33);
-  ctx.fillStyle = bgColor;
+  ctx.save();
+  drawRoundedRect(ctx, x, y, boxW, boxH, 10);
+  ctx.fillStyle = 'rgba(241, 231, 214, 0.55)';
   ctx.fill();
-  ctx.strokeStyle = '#E4D5C1';
-  ctx.lineWidth = 3;
+  ctx.strokeStyle = GOLD_SOFT;
+  ctx.lineWidth = 2.5;
   ctx.stroke();
 
-  ctx.fillStyle = textColor;
-  ctx.font = `700 38px ${FONT_FAMILY}`;
+  ctx.fillStyle = color;
+  ctx.font = `700 35px ${SANS_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, w / 2, y + pillH / 2 + 2);
+  ctx.fillText(text, w / 2, y + boxH / 2 + 1);
+  ctx.restore();
 }
 
 function drawCityTile(ctx: CanvasRenderingContext2D, tile: TileData, w: number, h: number): void {
-  // Base warm cream card
-  ctx.fillStyle = '#FFFDF9';
+  // Fine cotton-ivory card background
+  ctx.fillStyle = PAPER_BASE;
   ctx.fillRect(0, 0, w, h);
+  drawPaperGrain(ctx, w, h, tile.id * 97 + 13);
 
-  // Inner soft frame
-  const pad = 14;
-  drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 26);
-  ctx.fillStyle = '#FFFDF9';
-  ctx.fill();
-  ctx.strokeStyle = '#E8DCCB';
-  ctx.lineWidth = 4;
-  ctx.stroke();
+  // Outer gold-foil hairline frame
+  const pad = 16;
+  ctx.strokeStyle = GOLD_SOFT;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
 
-  // Top Morandi / macaron color band
-  const bandH = 114;
-  drawTopRoundedRect(ctx, pad + 2, pad + 2, w - (pad + 2) * 2, bandH, 24);
-  ctx.fillStyle = tile.accentColor;
-  ctx.fill();
+  // Refined silk-matte Morandi header ribbon
+  const bandX = pad + 8;
+  const bandY = pad + 8;
+  const bandW = w - (pad + 8) * 2;
+  const bandH = 104;
 
-  // Subtle cream bottom highlight on color band
-  ctx.fillStyle = 'rgba(255, 253, 248, 0.32)';
-  ctx.fillRect(pad + 2, pad + bandH - 8, w - (pad + 2) * 2, 10);
+  const bandGrad = ctx.createLinearGradient(bandX, bandY, bandX, bandY + bandH);
+  bandGrad.addColorStop(0, tile.accentColor);
+  bandGrad.addColorStop(1, tile.accentColor);
+  ctx.fillStyle = bandGrad;
+  ctx.fillRect(bandX, bandY, bandW, bandH);
 
-  // Region tag inside color band
+  // Inner satin-gold rule inside header
+  ctx.strokeStyle = 'rgba(255, 250, 240, 0.55)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(bandX + 8, bandY + 8, bandW - 16, bandH - 16);
+
+  // Bottom champagne-gold trim strip under color band
+  ctx.fillStyle = GOLD_FOIL;
+  ctx.fillRect(bandX, bandY + bandH, bandW, 5);
+
+  // Region name tracked cleanly in white-ivory
   if (tile.regionName) {
-    ctx.fillStyle = 'rgba(255, 253, 248, 0.96)';
-    ctx.font = `600 28px ${FONT_FAMILY}`;
+    ctx.fillStyle = '#FFFDF9';
+    ctx.font = `600 26px ${SANS_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tile.regionName, w / 2, pad + bandH * 0.5);
+    ctx.fillText(tile.regionName.split('').join(' '), w / 2, bandY + bandH / 2 + 1);
   }
 
-  // City name (auto-fit for 2..4 characters)
-  const nameLen = tile.name.length;
-  const fontSize = nameLen <= 2 ? 78 : nameLen === 3 ? 64 : 52;
-  ctx.fillStyle = '#3B2F27';
-  ctx.font = `800 ${fontSize}px ${FONT_FAMILY}`;
+  // City name in authoritative Songti serif
+  const len = tile.name.length;
+  const fontSize = len <= 2 ? 78 : len === 3 ? 64 : 50;
+  ctx.fillStyle = INK_DARK;
+  ctx.font = `700 ${fontSize}px ${SERIF_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(tile.name, w / 2, 238);
 
-  // Subtle flavor subtitle
-  ctx.fillStyle = '#8F7B6B';
-  ctx.font = `500 28px ${FONT_FAMILY}`;
-  ctx.fillText(tile.subtitle, w / 2, 314);
+  // Subtle cultural epithet
+  ctx.fillStyle = INK_MUTED;
+  ctx.font = `500 25px ${SANS_FONT}`;
+  ctx.fillText(tile.subtitle, w / 2, 308);
 
-  // Delicate divider line
-  ctx.strokeStyle = '#EFE6D8';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(w * 0.24, 358);
-  ctx.lineTo(w * 0.76, 358);
-  ctx.stroke();
+  // Fine gold diamond ornament divider
+  drawDiamondDivider(ctx, w / 2, 354, 102, GOLD_SOFT);
 
-  // Price pill
+  // Crisp price badge
   if (tile.price !== undefined) {
-    drawPricePill(ctx, w, 388, `¥${tile.price}`);
+    drawEditorialPriceFooter(ctx, w, 390, formatPrice(tile.price));
   }
 }
 
 function drawHubTile(ctx: CanvasRenderingContext2D, tile: TileData, w: number, h: number): void {
-  ctx.fillStyle = '#FFFDF9';
+  ctx.fillStyle = '#FAF5EB';
   ctx.fillRect(0, 0, w, h);
+  drawPaperGrain(ctx, w, h, tile.id * 71 + 7);
 
-  const pad = 14;
-  drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 26);
-  ctx.fillStyle = '#FFFDF8';
-  ctx.fill();
-  ctx.strokeStyle = '#E4D3BC';
-  ctx.lineWidth = 4;
-  ctx.stroke();
+  const pad = 16;
+  ctx.strokeStyle = GOLD_FOIL;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+  drawCornerBrackets(ctx, pad + 8, pad + 8, w - (pad + 8) * 2, h - (pad + 8) * 2, 18, GOLD_FOIL);
 
-  // Top golden-sand band
-  const bandH = 84;
-  drawTopRoundedRect(ctx, pad + 2, pad + 2, w - (pad + 2) * 2, bandH, 24);
-  ctx.fillStyle = tile.accentColor;
-  ctx.fill();
-
-  ctx.fillStyle = '#FFFDF9';
-  ctx.font = `700 28px ${FONT_FAMILY}`;
+  // Top label bar
+  ctx.fillStyle = '#8F6D45';
+  ctx.font = `600 24px ${SANS_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tile.subtitle, w / 2, pad + bandH / 2 + 1);
+  ctx.fillText(tile.subtitle.split('').join(' '), w / 2, 62);
 
-  // Circular icon medallion
+  drawDiamondDivider(ctx, w / 2, 94, 88, GOLD_SOFT);
+
+  // Monoline icon inside brass medallion
   ctx.beginPath();
-  ctx.arc(w / 2, 184, 54, 0, Math.PI * 2);
-  ctx.fillStyle = tile.softColor;
+  ctx.arc(w / 2, 174, 52, 0, Math.PI * 2);
+  ctx.fillStyle = '#FFFDF8';
   ctx.fill();
-  ctx.strokeStyle = '#E5D2B5';
+  ctx.strokeStyle = GOLD_FOIL;
   ctx.lineWidth = 3;
   ctx.stroke();
 
   if (tile.hubIcon === 'airport') {
-    drawAirplaneIcon(ctx, w / 2, 184, 62, '#A77B4F');
+    drawFineAirplane(ctx, w / 2, 174, 62, '#8F6D45');
   } else {
-    drawRailIcon(ctx, w / 2, 184, 62, '#A77B4F');
+    drawFineHighSpeedRail(ctx, w / 2, 174, 60, '#8F6D45');
   }
 
-  // Hub name (split long 6-char name cleanly)
-  ctx.fillStyle = '#3B2F27';
+  // Hub name in serif
+  ctx.fillStyle = INK_DARK;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (tile.name.length >= 6) {
-    ctx.font = `800 44px ${FONT_FAMILY}`;
-    ctx.fillText(tile.name.slice(0, 4), w / 2, 286);
-    ctx.fillText(tile.name.slice(4), w / 2, 336);
+    ctx.font = `700 44px ${SERIF_FONT}`;
+    ctx.fillText(tile.name.slice(0, 4), w / 2, 282);
+    ctx.fillText(tile.name.slice(4), w / 2, 332);
   } else if (tile.name.length === 5) {
-    ctx.font = `800 46px ${FONT_FAMILY}`;
-    ctx.fillText(tile.name, w / 2, 308);
+    ctx.font = `700 46px ${SERIF_FONT}`;
+    ctx.fillText(tile.name, w / 2, 304);
   } else {
-    ctx.font = `800 54px ${FONT_FAMILY}`;
-    ctx.fillText(tile.name, w / 2, 308);
+    ctx.font = `700 54px ${SERIF_FONT}`;
+    ctx.fillText(tile.name, w / 2, 304);
   }
 
   if (tile.price !== undefined) {
-    drawPricePill(ctx, w, 388, `¥${tile.price}`, '#FAF1E2', '#6C4F32');
+    drawEditorialPriceFooter(ctx, w, 390, formatPrice(tile.price), '#6F512E');
   }
 }
 
 function drawEdgeEventTile(ctx: CanvasRenderingContext2D, tile: TileData, w: number, h: number): void {
-  ctx.fillStyle = '#FFFDF9';
+  const isChance = tile.type === 'chance';
+  ctx.fillStyle = isChance ? '#FBF3EC' : '#F6F2FA';
   ctx.fillRect(0, 0, w, h);
+  drawPaperGrain(ctx, w, h, tile.id * 53 + 19);
 
-  const pad = 14;
-  drawRoundedRect(ctx, pad, pad, w - pad * 2, h - pad * 2, 26);
-  ctx.fillStyle = tile.softColor;
-  ctx.fill();
-  ctx.strokeStyle = tile.accentColor;
-  ctx.lineWidth = 5;
-  ctx.stroke();
+  const pad = 16;
+  const accent = isChance ? '#C88055' : '#8570AD';
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3.5;
+  ctx.strokeRect(pad, pad, w - pad * 2, h - pad * 2);
+  drawCornerBrackets(ctx, pad + 10, pad + 10, w - (pad + 10) * 2, h - (pad + 10) * 2, 20, GOLD_FOIL);
 
-  // Inner dashed decorative frame
-  drawRoundedRect(ctx, pad + 16, pad + 16, w - (pad + 16) * 2, h - (pad + 16) * 2, 18);
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-  ctx.lineWidth = 3;
-  ctx.stroke();
-
-  // Center emblem circle
+  // Medallion emblem
   ctx.beginPath();
-  ctx.arc(w / 2, 180, 74, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFFDF9';
+  ctx.arc(w / 2, 176, 68, 0, Math.PI * 2);
+  ctx.fillStyle = PAPER_BASE;
   ctx.fill();
-  ctx.strokeStyle = tile.accentColor;
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 3.5;
   ctx.stroke();
 
-  if (tile.type === 'chance') {
-    ctx.fillStyle = '#D98555';
-    ctx.font = `800 84px ${FONT_FAMILY}`;
+  if (isChance) {
+    ctx.fillStyle = accent;
+    ctx.font = `700 84px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('?', w / 2, 186);
+    ctx.fillText('?', w / 2, 182);
   } else {
-    drawFourPointStar(ctx, w / 2, 180, 46, '#947DC2');
+    drawCompassEmblem(ctx, w / 2, 176, 46, accent);
   }
 
-  // Title
-  ctx.fillStyle = '#3B2F27';
-  ctx.font = `800 66px ${FONT_FAMILY}`;
+  ctx.fillStyle = INK_DARK;
+  ctx.font = `700 66px ${SERIF_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tile.name, w / 2, 326);
+  ctx.fillText(tile.name, w / 2, 318);
 
-  // Subtitle pill
-  drawPricePill(
-    ctx,
-    w,
-    388,
-    tile.subtitle,
-    '#FFFDF9',
-    tile.type === 'chance' ? '#B96D42' : '#7761A5'
-  );
+  drawEditorialPriceFooter(ctx, w, 390, tile.subtitle, accent);
 }
 
 function drawCornerTile(ctx: CanvasRenderingContext2D, tile: TileData, size: number): void {
-  ctx.fillStyle = '#FFFDF9';
-  ctx.fillRect(0, 0, size, size);
-
-  const pad = 16;
-  drawRoundedRect(ctx, pad, pad, size - pad * 2, size - pad * 2, 32);
   ctx.fillStyle = tile.softColor;
-  ctx.fill();
-  ctx.strokeStyle = tile.accentColor;
-  ctx.lineWidth = 7;
-  ctx.stroke();
+  ctx.fillRect(0, 0, size, size);
+  drawPaperGrain(ctx, size, size, tile.id * 113 + 5);
 
-  // Subtle decorative inner ring
-  drawRoundedRect(ctx, pad + 18, pad + 18, size - (pad + 18) * 2, size - (pad + 18) * 2, 22);
-  ctx.strokeStyle = 'rgba(255, 253, 248, 0.9)';
+  const pad = 18;
+  ctx.strokeStyle = GOLD_FOIL;
   ctx.lineWidth = 4;
-  ctx.stroke();
+  ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
+  drawCornerBrackets(ctx, pad + 12, pad + 12, size - (pad + 12) * 2, size - (pad + 12) * 2, 28, GOLD_FOIL);
 
   const cx = size / 2;
 
   if (tile.type === 'start') {
-    // Emblem medallion
+    // Seal ring + clean directional arrow
     ctx.beginPath();
-    ctx.arc(cx, 152, 74, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFDF9';
+    ctx.arc(cx, 152, 68, 0, Math.PI * 2);
+    ctx.fillStyle = PAPER_BASE;
     ctx.fill();
-    ctx.strokeStyle = '#E8A87C';
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#C97B4B';
+    ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Leftward directional arrow (points toward tile 1 along South edge)
-    ctx.fillStyle = '#D98555';
+    ctx.fillStyle = '#C97B4B';
     ctx.beginPath();
-    ctx.moveTo(cx - 38, 152);
-    ctx.lineTo(cx + 6, 118);
-    ctx.lineTo(cx + 6, 138);
-    ctx.lineTo(cx + 38, 138);
-    ctx.lineTo(cx + 38, 166);
-    ctx.lineTo(cx + 6, 166);
-    ctx.lineTo(cx + 6, 186);
+    ctx.moveTo(cx - 34, 152);
+    ctx.lineTo(cx + 8, 120);
+    ctx.lineTo(cx + 8, 140);
+    ctx.lineTo(cx + 36, 140);
+    ctx.lineTo(cx + 36, 164);
+    ctx.lineTo(cx + 8, 164);
+    ctx.lineTo(cx + 8, 184);
     ctx.closePath();
     ctx.fill();
 
-    ctx.fillStyle = '#3B2F27';
-    ctx.font = `800 84px ${FONT_FAMILY}`;
+    ctx.fillStyle = INK_DARK;
+    ctx.font = `700 84px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tile.name, cx, 296);
+    ctx.fillText('起 点', cx, 294);
 
-    drawPricePill(ctx, size, 376, '经过 +¥2000', '#FFFDF9', '#B96A3B');
+    drawEditorialPriceFooter(ctx, size, 382, '经过领薪 +¥2,000', '#A55E33');
     return;
   }
 
   if (tile.type === 'rest') {
     ctx.beginPath();
-    ctx.arc(cx, 154, 76, 0, Math.PI * 2);
-    ctx.fillStyle = '#FFFDF9';
+    ctx.arc(cx, 152, 68, 0, Math.PI * 2);
+    ctx.fillStyle = PAPER_BASE;
     ctx.fill();
-    ctx.strokeStyle = tile.accentColor;
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#A86E58';
+    ctx.lineWidth = 4;
     ctx.stroke();
 
-    drawPavilionIcon(ctx, cx, 156, 86, '#B87B64');
+    drawFinePavilion(ctx, cx, 154, 78, '#A86E58');
 
-    ctx.fillStyle = '#3B2F27';
-    ctx.font = `800 66px ${FONT_FAMILY}`;
+    ctx.fillStyle = INK_DARK;
+    ctx.font = `700 66px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(tile.name, cx, 298);
+    ctx.fillText(tile.name, cx, 294);
 
-    drawPricePill(ctx, size, 376, tile.subtitle, '#FFFDF9', '#9E6651');
+    drawEditorialPriceFooter(ctx, size, 382, '休整 2 回合', '#945B46');
     return;
   }
 
-  // Corner chance or fate
+  const isChance = tile.type === 'chance';
+  const accent = isChance ? '#C88055' : '#8570AD';
+
   ctx.beginPath();
-  ctx.arc(cx, 154, 76, 0, Math.PI * 2);
-  ctx.fillStyle = '#FFFDF9';
+  ctx.arc(cx, 152, 68, 0, Math.PI * 2);
+  ctx.fillStyle = PAPER_BASE;
   ctx.fill();
-  ctx.strokeStyle = tile.accentColor;
-  ctx.lineWidth = 6;
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = 4;
   ctx.stroke();
 
-  if (tile.type === 'chance') {
-    ctx.fillStyle = '#D98555';
-    ctx.font = `800 86px ${FONT_FAMILY}`;
+  if (isChance) {
+    ctx.fillStyle = accent;
+    ctx.font = `700 84px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('?', cx, 160);
+    ctx.fillText('?', cx, 158);
   } else {
-    drawFourPointStar(ctx, cx, 154, 48, '#947DC2');
+    drawCompassEmblem(ctx, cx, 152, 46, accent);
   }
 
-  ctx.fillStyle = '#3B2F27';
-  ctx.font = `800 70px ${FONT_FAMILY}`;
+  ctx.fillStyle = INK_DARK;
+  ctx.font = `700 68px ${SERIF_FONT}`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(tile.name, cx, 298);
+  ctx.fillText(tile.name, cx, 294);
 
-  drawPricePill(
-    ctx,
-    size,
-    376,
-    tile.subtitle,
-    '#FFFDF9',
-    tile.type === 'chance' ? '#B96D42' : '#7761A5'
-  );
+  drawEditorialPriceFooter(ctx, size, 382, tile.subtitle, accent);
 }
 
 /**
- * Dynamically generate a crisp, high-DPI CanvasTexture for any board tile.
+ * Dynamically generate a crisp, boutique-print CanvasTexture for any board tile.
  */
 export function createTileTexture(tile: TileData, maxAnisotropy = 8): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -511,7 +553,7 @@ export function createTileTexture(tile: TileData, maxAnisotropy = 8): THREE.Canv
 }
 
 /**
- * Create a tasteful cream parchment / wood plaque texture for the center diorama title.
+ * Create a museum-edition ivory & brass nameplate texture with a miniature cinnabar seal.
  */
 export function createCenterPlaqueTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -520,38 +562,47 @@ export function createCenterPlaqueTexture(maxAnisotropy = 8): THREE.CanvasTextur
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
-    // Cream parchment fill
-    drawRoundedRect(ctx, 10, 10, 748, 236, 46);
-    ctx.fillStyle = '#FFFBF2';
+    ctx.fillStyle = '#FBF7EE';
+    ctx.fillRect(0, 0, 768, 256);
+    drawPaperGrain(ctx, 768, 256, 404);
+
+    // Double champagne-gold hairline frame
+    ctx.strokeStyle = GOLD_FOIL;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(14, 14, 740, 228);
+
+    ctx.strokeStyle = GOLD_SOFT;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(26, 26, 716, 204);
+
+    drawCornerBrackets(ctx, 36, 36, 696, 184, 24, GOLD_FOIL);
+
+    // Miniature traditional cinnabar seal stamp on right
+    const sealX = 636;
+    const sealY = 92;
+    drawRoundedRect(ctx, sealX, sealY, 54, 54, 6);
+    ctx.fillStyle = '#C96356';
     ctx.fill();
-    ctx.strokeStyle = '#D9C2A3';
-    ctx.lineWidth = 8;
-    ctx.stroke();
-
-    // Inner hairline
-    drawRoundedRect(ctx, 26, 26, 716, 204, 34);
-    ctx.strokeStyle = '#EDE0CE';
-    ctx.lineWidth = 3;
-    ctx.stroke();
-
-    // Decorative seal dots on left & right
-    ctx.fillStyle = '#DF8E82';
-    ctx.beginPath();
-    ctx.arc(96, 128, 16, 0, Math.PI * 2);
-    ctx.arc(672, 128, 16, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Main title
-    ctx.fillStyle = '#4B3A2E';
-    ctx.font = `800 84px ${FONT_FAMILY}`;
+    ctx.strokeStyle = '#FBF7EE';
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(sealX + 5, sealY + 5, 44, 44);
+    ctx.fillStyle = '#FBF7EE';
+    ctx.font = `700 28px ${SERIF_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('中 国 之 旅', 384, 106);
+    ctx.fillText('游', sealX + 27, sealY + 29);
 
-    // Subtitle
-    ctx.fillStyle = '#9E856F';
-    ctx.font = `600 32px ${FONT_FAMILY}`;
-    ctx.fillText('CHINA JOURNEY · 3D TABLETOP', 384, 184);
+    // Main title in refined Songti serif
+    ctx.fillStyle = INK_DARK;
+    ctx.font = `700 84px ${SERIF_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('中 国 之 旅', 368, 108);
+
+    // Tracked editorial English subtitle
+    ctx.fillStyle = '#8F775C';
+    ctx.font = `600 25px ${SANS_FONT}`;
+    ctx.fillText('GRAND  CHINA  JOURNEY  ·  COLLECTOR  EDITION', 384, 186);
   }
 
   const texture = new THREE.CanvasTexture(canvas);

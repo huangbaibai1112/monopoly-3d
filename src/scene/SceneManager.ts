@@ -21,7 +21,7 @@ export class SceneManager {
   private readonly pointer = new THREE.Vector2();
   private readonly onTileSelect?: (tile: TileData | null) => void;
 
-  private readonly defaultTarget = new THREE.Vector3(0, 0.3, 0.05);
+  private readonly defaultTarget = new THREE.Vector3(0, 0.35, 0.0);
   private readonly targetCamPos = new THREE.Vector3();
   private readonly targetLookAt = new THREE.Vector3();
   private isTransitioningCamera = false;
@@ -35,8 +35,8 @@ export class SceneManager {
 
     // 1. Cream tabletop scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xfaf7f2);
-    this.scene.fog = new THREE.Fog(0xfaf6ef, 44, 88);
+    this.scene.background = new THREE.Color(0xf7f2ea);
+    this.scene.fog = new THREE.Fog(0xf7f2ea, 46, 92);
 
     // 2. Renderer with soft shadows and filmic warm tones
     const width = Math.max(1, this.container.clientWidth);
@@ -50,12 +50,12 @@ export class SceneManager {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
+    this.renderer.toneMappingExposure = 1.08;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.appendChild(this.renderer.domElement);
 
     // 3. Camera
-    this.camera = new THREE.PerspectiveCamera(40, width / height, 0.5, 160);
+    this.camera = new THREE.PerspectiveCamera(38, width / height, 0.5, 160);
     const initialPos = this.getDefaultCameraPosition(width / height);
     this.camera.position.copy(initialPos);
 
@@ -66,17 +66,16 @@ export class SceneManager {
     this.controls.dampingFactor = 0.07;
     this.controls.maxPolarAngle = Math.PI * 0.43;
     this.controls.minPolarAngle = Math.PI * 0.14;
-    this.controls.minDistance = 12;
+    this.controls.minDistance = 11.5;
     this.controls.maxDistance = 50;
-    this.controls.autoRotateSpeed = 0.55;
+    this.controls.autoRotateSpeed = 0.48;
     this.controls.update();
 
     this.controls.addEventListener('start', () => {
-      // Cancel smooth camera transition if user grabs control
       this.isTransitioningCamera = false;
     });
 
-    // 5. Soft cream studio lighting
+    // 5. Four-point warm daylight studio lighting for sculpted 3D relief and crisp specular highlights
     this.setupLighting();
 
     // 6. 3D Monopoly board + Chinese sandbox centerpiece
@@ -95,40 +94,44 @@ export class SceneManager {
   }
 
   private getDefaultCameraPosition(aspect: number): THREE.Vector3 {
-    // Pull farther back on narrow mobile portrait screens so full board fits cleanly
     if (aspect < 0.85) {
-      return new THREE.Vector3(17.5, 30.5, 25.5);
+      return new THREE.Vector3(17.5, 31.0, 26.0);
     }
-    return new THREE.Vector3(12.8, 19.6, 18.8);
+    return new THREE.Vector3(12.6, 19.2, 18.8);
   }
 
   private setupLighting(): void {
-    // Warm airy hemisphere bounce light
-    const hemiLight = new THREE.HemisphereLight(0xfffdf9, 0xeee1cf, 1.24);
+    // Warm cream studio dome + oak table bounce
+    const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xead8c0, 1.08);
     hemiLight.position.set(0, 28, 0);
     this.scene.add(hemiLight);
 
-    // Soft key sunlight casting diffused tabletop shadows
-    const keyLight = new THREE.DirectionalLight(0xfff7ea, 1.42);
-    keyLight.position.set(14, 24, 15);
+    // Sculptural afternoon key sunlight casting crisp-soft board shadows
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.65);
+    keyLight.position.set(16, 22, 13);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(2048, 2048);
     keyLight.shadow.camera.near = 6;
-    keyLight.shadow.camera.far = 56;
-    const d = 13.5;
+    keyLight.shadow.camera.far = 58;
+    const d = 13.8;
     keyLight.shadow.camera.left = -d;
     keyLight.shadow.camera.right = d;
     keyLight.shadow.camera.top = d;
     keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.0005;
-    keyLight.shadow.normalBias = 0.03;
-    keyLight.shadow.radius = 3.2;
+    keyLight.shadow.bias = -0.0004;
+    keyLight.shadow.normalBias = 0.028;
+    keyLight.shadow.radius = 2.6;
     this.scene.add(keyLight);
 
-    // Gentle peach-cream fill light from opposite angle to keep shadows soft and bright
-    const fillLight = new THREE.DirectionalLight(0xfeefe0, 0.5);
-    fillLight.position.set(-15, 14, -12);
+    // Cool-ivory sky fill from opposite side to carve topographic relief planes
+    const fillLight = new THREE.DirectionalLight(0xf2f6fb, 0.56);
+    fillLight.position.set(-16, 14, -14);
     this.scene.add(fillLight);
+
+    // Warm champagne rim light catching bevels, glazed roofs, and brass brackets
+    const rimLight = new THREE.DirectionalLight(0xffebd0, 0.48);
+    rimLight.position.set(-10, 14, 18);
+    this.scene.add(rimLight);
   }
 
   public setAutoRotate(enabled: boolean): void {

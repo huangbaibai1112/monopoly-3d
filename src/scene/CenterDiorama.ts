@@ -1,144 +1,186 @@
 import * as THREE from 'three';
+import { createBrassMaterial, createCeladonSeaTexture } from './ProceduralMaterials';
 import { createCenterPlaqueTexture } from './TileTextureFactory';
 
-interface FloatingCloud {
-  group: THREE.Group;
-  baseY: number;
+interface DriftingMist {
+  mesh: THREE.Object3D;
   baseX: number;
+  baseY: number;
   speed: number;
-  amplitude: number;
   phase: number;
 }
 
 export class CenterDiorama {
   public readonly group = new THREE.Group();
-  private readonly clouds: FloatingCloud[] = [];
+  private readonly mists: DriftingMist[] = [];
+  private readonly brassMat: THREE.MeshStandardMaterial;
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'CenterDiorama';
-    this.buildCourtyardBasin();
-    this.buildChinaReliefMap();
+    this.brassMat = createBrassMaterial();
+
+    this.buildSeaBasin(maxAnisotropy);
+    this.buildSteppedChinaRelief();
     this.buildRivers();
-    this.buildMountains();
-    this.buildPagodaLandmark();
-    this.buildGreatWallRidge();
-    this.buildFoliage();
+    this.buildMountainRanges();
+    this.buildTempleOfHeaven();
+    this.buildGreatWall();
+    this.buildScaleModelTrees();
     this.buildPlaque(maxAnisotropy);
-    this.buildFloatingClouds();
+    this.buildCarvedCloudRibbons();
   }
 
-  private buildCourtyardBasin(): void {
-    // Soft celadon-aqua sea bed inside the board courtyard, sitting cleanly above the board deck
-    const seaGeo = new THREE.BoxGeometry(11.96, 0.14, 11.96);
+  private buildSeaBasin(maxAnisotropy: number): void {
+    const seaTex = createCeladonSeaTexture(maxAnisotropy);
+
+    // Glazed Song-celadon ceramic basin with crisp IBL studio reflection
+    const seaGeo = new THREE.BoxGeometry(11.92, 0.12, 11.92);
     const seaMat = new THREE.MeshStandardMaterial({
-      color: 0xdceceb,
-      roughness: 0.72,
-      metalness: 0.02
+      map: seaTex,
+      roughness: 0.18,
+      metalness: 0.12
     });
     const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-    seaMesh.position.y = 0.23;
+    seaMesh.position.y = 0.24;
     seaMesh.receiveShadow = true;
     this.group.add(seaMesh);
 
-    // Subtle concentric coastal ripple ring in warm pale cream-aqua
-    const rippleGeo = new THREE.RingGeometry(4.55, 4.74, 64);
-    const rippleMat = new THREE.MeshBasicMaterial({
-      color: 0xf1f8f7,
-      transparent: true,
-      opacity: 0.72,
-      side: THREE.DoubleSide
-    });
-    const ripple = new THREE.Mesh(rippleGeo, rippleMat);
-    ripple.rotation.x = -Math.PI / 2;
-    ripple.position.y = 0.305;
-    this.group.add(ripple);
+    // Slim brushed-brass inlay framing the celadon water basin
+    const span = 11.88;
+    const thick = 0.06;
+    const height = 0.05;
+    const y = 0.325;
+    const offset = span / 2 - thick / 2;
+
+    const nsGeo = new THREE.BoxGeometry(span, height, thick);
+    const ewGeo = new THREE.BoxGeometry(thick, height, span - thick * 2);
+
+    const nBar = new THREE.Mesh(nsGeo, this.brassMat);
+    nBar.position.set(0, y, -offset);
+    const sBar = nBar.clone();
+    sBar.position.set(0, y, offset);
+
+    const wBar = new THREE.Mesh(ewGeo, this.brassMat);
+    wBar.position.set(-offset, y, 0);
+    const eBar = wBar.clone();
+    eBar.position.set(offset, y, 0);
+
+    this.group.add(nBar, sBar, wBar, eBar);
   }
 
-  private buildChinaReliefMap(): void {
-    // Stylized, recognizable China silhouette in local 2D (mapped to XZ plane: +X east, -Z north)
-    // Note: Shape Y maps to -Z after rotating X by -PI/2
-    const outline = new THREE.Shape();
-    outline.moveTo(-4.4, 0.8); // Xinjiang west
-    outline.bezierCurveTo(-4.6, 1.9, -3.5, 2.8, -2.2, 2.7); // Northern Xinjiang
-    outline.bezierCurveTo(-1.3, 2.6, -0.5, 2.1, 0.5, 2.2); // Inner Mongolia arc
-    outline.bezierCurveTo(1.5, 2.3, 2.1, 3.6, 3.1, 3.8); // Heilongjiang / Northeast head
-    outline.bezierCurveTo(4.1, 3.9, 4.5, 2.9, 3.9, 2.1); // Northeast east tip
-    outline.bezierCurveTo(3.4, 1.6, 2.9, 1.4, 2.8, 0.9); // Liaodong / Bohai bay
-    outline.bezierCurveTo(3.5, 0.6, 3.7, -0.2, 3.3, -0.9); // Shandong & Jiangsu coast
-    outline.bezierCurveTo(3.1, -1.6, 2.4, -2.3, 1.5, -2.7); // Zhejiang / Fujian / Guangdong coast
-    outline.bezierCurveTo(0.7, -3.0, -0.2, -2.8, -0.9, -2.5); // Guangxi / Yunnan
-    outline.bezierCurveTo(-1.8, -2.2, -2.8, -1.9, -3.7, -1.2); // Tibet south
-    outline.bezierCurveTo(-4.4, -0.6, -4.5, 0.1, -4.4, 0.8); // Back to west
-
-    const baseGeo = new THREE.ExtrudeGeometry(outline, {
-      depth: 0.24,
+  private createContourLayer(
+    shape: THREE.Shape,
+    depth: number,
+    colorHex: number,
+    yPos: number,
+    offsetX = 0.1,
+    offsetZ = -0.3
+  ): THREE.Mesh {
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth,
       bevelEnabled: true,
-      bevelThickness: 0.12,
-      bevelSize: 0.14,
-      bevelSegments: 4,
-      curveSegments: 18
-    });
-    baseGeo.rotateX(-Math.PI / 2);
-
-    const baseMat = new THREE.MeshStandardMaterial({
-      color: 0xd9e6cc, // Soft pastel sage-cream lowland
-      roughness: 0.82,
-      metalness: 0.02
-    });
-    const mainland = new THREE.Mesh(baseGeo, baseMat);
-    mainland.position.set(0.1, 0.14, -0.25);
-    mainland.castShadow = true;
-    mainland.receiveShadow = true;
-    this.group.add(mainland);
-
-    // Warm cream-ochre central terrace (second step)
-    const centralTerrace = new THREE.Shape();
-    centralTerrace.moveTo(-3.4, 0.5);
-    centralTerrace.bezierCurveTo(-3.2, 1.7, -1.6, 2.0, -0.1, 1.6);
-    centralTerrace.bezierCurveTo(1.1, 1.3, 1.8, 0.4, 1.5, -0.6);
-    centralTerrace.bezierCurveTo(1.1, -1.6, -0.3, -1.9, -1.6, -1.5);
-    centralTerrace.bezierCurveTo(-2.8, -1.1, -3.6, -0.3, -3.4, 0.5);
-
-    const terraceGeo = new THREE.ExtrudeGeometry(centralTerrace, {
-      depth: 0.14,
-      bevelEnabled: true,
-      bevelThickness: 0.08,
-      bevelSize: 0.1,
+      bevelThickness: 0.032,
+      bevelSize: 0.035,
       bevelSegments: 3,
-      curveSegments: 14
+      curveSegments: 24
     });
-    terraceGeo.rotateX(-Math.PI / 2);
+    geo.rotateX(-Math.PI / 2);
 
-    const terraceMat = new THREE.MeshStandardMaterial({
-      color: 0xebd9be, // Warm parchment ochre plateau
-      roughness: 0.85,
-      metalness: 0.01
+    const mat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: 0.72,
+      metalness: 0.03
     });
-    const terraceMesh = new THREE.Mesh(terraceGeo, terraceMat);
-    terraceMesh.position.set(-0.05, 0.36, -0.35);
-    terraceMesh.castShadow = true;
-    terraceMesh.receiveShadow = true;
-    this.group.add(terraceMesh);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(offsetX, yPos, offsetZ);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
 
-    // Miniature Taiwan & Hainan islands for charming geographical completeness
+  private buildSteppedChinaRelief(): void {
+    // Tier 1: Full stylized China mainland coastal shelf (warm jade-ivory)
+    const tier1 = new THREE.Shape();
+    tier1.moveTo(-4.55, 0.75);
+    tier1.bezierCurveTo(-4.72, 1.92, -3.55, 2.86, -2.2, 2.74);
+    tier1.bezierCurveTo(-1.25, 2.62, -0.45, 2.1, 0.55, 2.24);
+    tier1.bezierCurveTo(1.55, 2.38, 2.2, 3.68, 3.22, 3.86);
+    tier1.bezierCurveTo(4.18, 3.96, 4.55, 2.92, 3.94, 2.12);
+    tier1.bezierCurveTo(3.45, 1.56, 2.94, 1.38, 2.86, 0.88);
+    tier1.bezierCurveTo(3.56, 0.55, 3.74, -0.22, 3.34, -0.96);
+    tier1.bezierCurveTo(3.14, -1.68, 2.42, -2.38, 1.48, -2.76);
+    tier1.bezierCurveTo(0.66, -3.05, -0.25, -2.84, -0.98, -2.54);
+    tier1.bezierCurveTo(-1.92, -2.22, -2.92, -1.9, -3.82, -1.2);
+    tier1.bezierCurveTo(-4.52, -0.62, -4.64, 0.08, -4.55, 0.75);
+    this.group.add(this.createContourLayer(tier1, 0.12, 0xe3ebd8, 0.3));
+
+    // Tier 2: Interior hills & river plains (soft celadon sage)
+    const tier2 = new THREE.Shape();
+    tier2.moveTo(-4.15, 0.65);
+    tier2.bezierCurveTo(-4.2, 1.65, -3.15, 2.45, -1.9, 2.32);
+    tier2.bezierCurveTo(-0.9, 2.2, 0.1, 1.85, 1.25, 2.02);
+    tier2.bezierCurveTo(2.15, 2.16, 2.75, 3.12, 3.35, 3.02);
+    tier2.bezierCurveTo(3.7, 2.92, 3.5, 2.05, 2.7, 1.5);
+    tier2.bezierCurveTo(2.25, 1.18, 2.65, 0.25, 2.55, -0.58);
+    tier2.bezierCurveTo(2.42, -1.35, 1.62, -2.02, 0.72, -2.22);
+    tier2.bezierCurveTo(-0.22, -2.42, -1.35, -2.02, -2.48, -1.58);
+    tier2.bezierCurveTo(-3.55, -1.16, -4.25, -0.22, -4.15, 0.65);
+    this.group.add(this.createContourLayer(tier2, 0.11, 0xcadcc4, 0.43));
+
+    // Tier 3: Central Loess & Sichuan rim terrace (warm sandstone parchment)
+    const tier3 = new THREE.Shape();
+    tier3.moveTo(-3.75, 0.52);
+    tier3.bezierCurveTo(-3.65, 1.52, -2.4, 2.08, -1.05, 1.88);
+    tier3.bezierCurveTo(0.2, 1.7, 1.35, 1.15, 1.48, 0.2);
+    tier3.bezierCurveTo(1.6, -0.75, 0.9, -1.55, -0.35, -1.68);
+    tier3.bezierCurveTo(-1.55, -1.8, -2.8, -1.32, -3.45, -0.62);
+    tier3.bezierCurveTo(-3.82, -0.2, -3.86, 0.16, -3.75, 0.52);
+    this.group.add(this.createContourLayer(tier3, 0.12, 0xe8d9be, 0.55));
+
+    // Tier 4: Western Qinghai-Tibet Highland shelf (pale misty porcelain slate)
+    const tier4 = new THREE.Shape();
+    tier4.moveTo(-3.45, 0.35);
+    tier4.bezierCurveTo(-3.28, 1.22, -2.25, 1.52, -1.42, 1.16);
+    tier4.bezierCurveTo(-0.88, 0.92, -0.78, 0.08, -1.18, -0.58);
+    tier4.bezierCurveTo(-1.62, -1.24, -2.62, -1.2, -3.18, -0.65);
+    tier4.bezierCurveTo(-3.55, -0.28, -3.55, 0.02, -3.45, 0.35);
+    this.group.add(this.createContourLayer(tier4, 0.14, 0xcfdce0, 0.68));
+
+    // Miniature Taiwan & Hainan stepped reliefs
     const islandMat = new THREE.MeshStandardMaterial({
-      color: 0xcbe0be,
-      roughness: 0.8
+      color: 0xd5e3cb,
+      roughness: 0.72
     });
 
-    const taiwanGeo = new THREE.CapsuleGeometry(0.22, 0.5, 4, 10);
+    const taiwanShape = new THREE.Shape();
+    taiwanShape.ellipse(0, 0, 0.24, 0.52, 0, Math.PI * 2, false, 0);
+    const taiwanGeo = new THREE.ExtrudeGeometry(taiwanShape, {
+      depth: 0.11,
+      bevelEnabled: true,
+      bevelThickness: 0.028,
+      bevelSize: 0.028,
+      bevelSegments: 3
+    });
+    taiwanGeo.rotateX(-Math.PI / 2);
     const taiwan = new THREE.Mesh(taiwanGeo, islandMat);
-    taiwan.rotation.set(Math.PI / 2, 0, -0.28);
-    taiwan.scale.set(1, 1, 0.55);
-    taiwan.position.set(3.45, 0.34, 1.65);
+    taiwan.rotation.y = 0.3;
+    taiwan.position.set(3.52, 0.3, 1.68);
     taiwan.castShadow = true;
     taiwan.receiveShadow = true;
     this.group.add(taiwan);
 
-    const hainanGeo = new THREE.SphereGeometry(0.32, 14, 10);
+    const hainanShape = new THREE.Shape();
+    hainanShape.ellipse(0, 0, 0.32, 0.26, 0, Math.PI * 2, false, 0);
+    const hainanGeo = new THREE.ExtrudeGeometry(hainanShape, {
+      depth: 0.1,
+      bevelEnabled: true,
+      bevelThickness: 0.025,
+      bevelSize: 0.025,
+      bevelSegments: 3
+    });
+    hainanGeo.rotateX(-Math.PI / 2);
     const hainan = new THREE.Mesh(hainanGeo, islandMat);
-    hainan.scale.set(1.05, 0.48, 0.85);
-    hainan.position.set(1.0, 0.33, 3.05);
+    hainan.position.set(1.05, 0.3, 3.02);
     hainan.castShadow = true;
     hainan.receiveShadow = true;
     this.group.add(hainan);
@@ -146,158 +188,237 @@ export class CenterDiorama {
 
   private buildRivers(): void {
     const riverMat = new THREE.MeshStandardMaterial({
-      color: 0x8cc9cf,
-      roughness: 0.35,
-      metalness: 0.05
+      color: 0x7cbac3,
+      roughness: 0.14,
+      metalness: 0.12
     });
 
-    // Stylized Yangtze River (west plateau -> southeast coast)
+    // Yangtze River ribbon inlaid gracefully across tiers
     const yangtzeCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-2.35, 0.56, 0.3),
-      new THREE.Vector3(-1.1, 0.55, 0.72),
-      new THREE.Vector3(0.35, 0.53, 0.55),
-      new THREE.Vector3(1.65, 0.49, 0.85),
-      new THREE.Vector3(2.95, 0.47, 0.58)
+      new THREE.Vector3(-2.15, 0.84, 0.16),
+      new THREE.Vector3(-1.12, 0.72, 0.62),
+      new THREE.Vector3(0.15, 0.69, 0.62),
+      new THREE.Vector3(1.52, 0.58, 0.84),
+      new THREE.Vector3(2.96, 0.45, 0.56)
     ]);
-    const yangtzeGeo = new THREE.TubeGeometry(yangtzeCurve, 32, 0.095, 8, false);
-    const yangtze = new THREE.Mesh(yangtzeGeo, riverMat);
-    yangtze.scale.y = 0.4;
-    yangtze.position.y = 0.34;
+    const yangtze = new THREE.Mesh(new THREE.TubeGeometry(yangtzeCurve, 44, 0.08, 10, false), riverMat);
+    yangtze.scale.y = 0.38;
+    yangtze.position.y = 0.43;
     yangtze.receiveShadow = true;
     this.group.add(yangtze);
 
-    // Stylized Yellow River (north loop -> Bohai bay)
+    // Yellow River sweeping northern arc
     const yellowCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-1.9, 0.56, -0.45),
-      new THREE.Vector3(-0.9, 0.55, -1.25),
-      new THREE.Vector3(0.4, 0.54, -1.28),
-      new THREE.Vector3(1.15, 0.51, -0.58),
-      new THREE.Vector3(2.4, 0.47, -0.78)
+      new THREE.Vector3(-1.82, 0.84, -0.45),
+      new THREE.Vector3(-0.88, 0.71, -1.28),
+      new THREE.Vector3(0.45, 0.7, -1.32),
+      new THREE.Vector3(1.22, 0.58, -0.64),
+      new THREE.Vector3(2.42, 0.46, -0.82)
     ]);
-    const yellowGeo = new THREE.TubeGeometry(yellowCurve, 32, 0.085, 8, false);
-    const yellow = new THREE.Mesh(yellowGeo, riverMat);
-    yellow.scale.y = 0.4;
-    yellow.position.y = 0.34;
+    const yellow = new THREE.Mesh(new THREE.TubeGeometry(yellowCurve, 44, 0.072, 10, false), riverMat);
+    yellow.scale.y = 0.38;
+    yellow.position.y = 0.43;
     yellow.receiveShadow = true;
     this.group.add(yellow);
   }
 
-  private buildMountains(): void {
-    // Western snow-capped peaks (Qinghai-Tibet / Tianshan vibe)
-    const peaks: Array<{ x: number; z: number; r: number; h: number; color: number; snow: boolean }> = [
-      { x: -2.95, z: -0.25, r: 0.92, h: 1.45, color: 0xb5ccd6, snow: true },
-      { x: -2.1, z: -0.95, r: 0.75, h: 1.15, color: 0xc2d4dc, snow: true },
-      { x: -2.45, z: 0.68, r: 0.78, h: 1.18, color: 0xb8cfca, snow: true },
-      { x: -1.45, z: 0.25, r: 0.58, h: 0.82, color: 0xb9cfb8, snow: false },
-      { x: -3.45, z: -1.3, r: 0.72, h: 1.05, color: 0xc4d3db, snow: true },
-      // Gentle misty green hills in Southwest & South
-      { x: -0.75, z: 1.4, r: 0.62, h: 0.72, color: 0xaec9b3, snow: false },
-      { x: 0.55, z: 1.55, r: 0.52, h: 0.58, color: 0xb8d3b8, snow: false },
-      // Northeast rolling hills
-      { x: 2.75, z: -2.55, r: 0.64, h: 0.78, color: 0xadc9b6, snow: false },
-      { x: 3.35, z: -2.05, r: 0.5, h: 0.62, color: 0xb9d1be, snow: false }
-    ];
-
-    const snowMat = new THREE.MeshStandardMaterial({
-      color: 0xfffdf9,
-      roughness: 0.68
-    });
-
-    for (const p of peaks) {
-      const peakGroup = new THREE.Group();
-      const baseGeo = new THREE.ConeGeometry(p.r, p.h, 7);
-      const baseMat = new THREE.MeshStandardMaterial({
-        color: p.color,
-        roughness: 0.84,
-        flatShading: true
-      });
-      const cone = new THREE.Mesh(baseGeo, baseMat);
-      cone.position.y = p.h / 2;
-      cone.rotation.y = p.x * 1.3;
-      cone.castShadow = true;
-      cone.receiveShadow = true;
-      peakGroup.add(cone);
-
-      if (p.snow) {
-        const capH = p.h * 0.36;
-        const capR = p.r * 0.37;
-        const capGeo = new THREE.ConeGeometry(capR, capH, 7);
-        const cap = new THREE.Mesh(capGeo, snowMat);
-        cap.position.y = p.h - capH / 2 + 0.02;
-        cap.rotation.y = p.x * 1.3;
-        cap.castShadow = true;
-        peakGroup.add(cap);
-      }
-
-      peakGroup.position.set(p.x, 0.52, p.z);
-      this.group.add(peakGroup);
-    }
-  }
-
-  private buildPagodaLandmark(): void {
-    // Charming tiered Chinese pavilion perched at central-east hill
-    const pagoda = new THREE.Group();
-    pagoda.position.set(0.35, 0.56, -0.32);
-
-    const creamMat = new THREE.MeshStandardMaterial({ color: 0xfff7ea, roughness: 0.72 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xe6d6c1, roughness: 0.85 });
-    const roofMat = new THREE.MeshStandardMaterial({
-      color: 0xdf887a, // Warm coral-terracotta roof
-      roughness: 0.62,
+  /**
+   * Sculpted multi-ridge architectural mountain massifs (replaces toy-like single cones).
+   */
+  private buildMountainRanges(): void {
+    const rockBlueMat = new THREE.MeshStandardMaterial({
+      color: 0xaec2cc,
+      roughness: 0.74,
       flatShading: true
     });
-    const goldMat = new THREE.MeshStandardMaterial({ color: 0xebc36e, roughness: 0.4, metalness: 0.25 });
+    const rockSageMat = new THREE.MeshStandardMaterial({
+      color: 0xb1c7b6,
+      roughness: 0.76,
+      flatShading: true
+    });
+    const snowPorcelainMat = new THREE.MeshStandardMaterial({
+      color: 0xfbf8f2,
+      roughness: 0.48,
+      metalness: 0.02,
+      flatShading: true
+    });
 
-    // Stone pedestal
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.72, 0.16, 8), stoneMat);
-    plinth.position.y = 0.08;
-    plinth.castShadow = true;
-    plinth.receiveShadow = true;
-    pagoda.add(plinth);
+    const buildMassif = (
+      cx: number,
+      cz: number,
+      baseY: number,
+      mainH: number,
+      mainR: number,
+      mat: THREE.MeshStandardMaterial,
+      snow: boolean,
+      rotY: number
+    ) => {
+      const massif = new THREE.Group();
+      massif.position.set(cx, baseY, cz);
+      massif.rotation.y = rotY;
 
-    // Two cozy stories with tiered upturned eaves
-    const tiers = [
-      { y: 0.16, bodyR: 0.42, bodyH: 0.4, roofR: 0.74, roofH: 0.28 },
-      { y: 0.62, bodyR: 0.31, bodyH: 0.34, roofR: 0.58, roofH: 0.25 }
-    ];
+      // Primary faceted ridge spire (blunted flat-top crest for sculpted craft look)
+      const mainGeo = new THREE.CylinderGeometry(mainR * 0.06, mainR, mainH, 6);
+      const mainMesh = new THREE.Mesh(mainGeo, mat);
+      mainMesh.position.y = mainH * 0.5;
+      mainMesh.scale.set(1.22, 1, 0.84);
+      mainMesh.castShadow = true;
+      mainMesh.receiveShadow = true;
+      massif.add(mainMesh);
 
-    for (const t of tiers) {
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(t.bodyR, t.bodyR * 1.04, t.bodyH, 8), creamMat);
-      body.position.y = t.y + t.bodyH / 2;
-      body.castShadow = true;
-      body.receiveShadow = true;
-      pagoda.add(body);
+      // Flanking shoulder ridges merged into one natural massif silhouette
+      const shoulders: Array<[number, number, number, number, number]> = [
+        [-mainR * 0.48, mainR * 0.16, mainR * 0.62, mainH * 0.66, 0.6],
+        [mainR * 0.46, -mainR * 0.18, mainR * 0.58, mainH * 0.58, -0.5],
+        [mainR * 0.08, mainR * 0.42, mainR * 0.5, mainH * 0.48, 1.1]
+      ];
+      for (const [sx, sz, sr, sh, sRot] of shoulders) {
+        const sGeo = new THREE.CylinderGeometry(sr * 0.08, sr, sh, 5);
+        const sMesh = new THREE.Mesh(sGeo, mat);
+        sMesh.position.set(sx, sh * 0.5, sz);
+        sMesh.rotation.y = sRot;
+        sMesh.scale.set(1.15, 1, 0.85);
+        sMesh.castShadow = true;
+        sMesh.receiveShadow = true;
+        massif.add(sMesh);
+      }
 
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(t.roofR, t.roofH, 8), roofMat);
-      roof.position.y = t.y + t.bodyH + t.roofH / 2 - 0.04;
-      roof.castShadow = true;
-      roof.receiveShadow = true;
-      pagoda.add(roof);
-    }
+      if (snow) {
+        const capH = mainH * 0.34;
+        const capR = mainR * 0.38;
+        const capGeo = new THREE.CylinderGeometry(capR * 0.14, capR, capH, 6);
+        const cap = new THREE.Mesh(capGeo, snowPorcelainMat);
+        cap.position.y = mainH - capH * 0.48;
+        cap.scale.set(1.22, 1, 0.84);
+        cap.castShadow = true;
+        massif.add(cap);
+      }
 
-    // Golden finial spire
-    const spire = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), goldMat);
-    spire.position.y = 1.24;
-    spire.castShadow = true;
-    pagoda.add(spire);
+      this.group.add(massif);
+    };
 
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.22, 8), goldMat);
-    tip.position.y = 1.38;
-    pagoda.add(tip);
+    // Himalayan & Kunlun snow massifs on Tier 4 western plateau
+    buildMassif(-2.75, -0.15, 0.82, 1.18, 0.72, rockBlueMat, true, 0.35);
+    buildMassif(-2.05, -0.85, 0.82, 0.94, 0.62, rockBlueMat, true, 1.2);
+    buildMassif(-2.22, 0.58, 0.82, 0.88, 0.58, rockBlueMat, true, -0.5);
+    buildMassif(-3.28, -1.05, 0.7, 0.82, 0.56, rockBlueMat, true, 0.8);
 
-    this.group.add(pagoda);
+    // Lower misty karst / Yunnan & Changbai ranges in soft celadon stone
+    buildMassif(-0.72, 1.48, 0.55, 0.54, 0.48, rockSageMat, false, 0.2);
+    buildMassif(2.92, -2.52, 0.54, 0.62, 0.52, rockSageMat, false, -0.4);
   }
 
-  private buildGreatWallRidge(): void {
-    // Stylized sandstone wall segments curving along the northern ridge
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0xe7d6bf, roughness: 0.82 });
-    const capMat = new THREE.MeshStandardMaterial({ color: 0xd9c2a4, roughness: 0.78 });
+  /**
+   * Museum-grade miniature Hall of Prayer (天坛祈年殿) on a 3-tier white-marble circular altar.
+   */
+  private buildTempleOfHeaven(): void {
+    const temple = new THREE.Group();
+    temple.position.set(0.32, 0.67, -0.22);
+
+    const marbleMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f2e7,
+      roughness: 0.52,
+      metalness: 0.04
+    });
+    const wallMat = new THREE.MeshStandardMaterial({
+      color: 0xc96c60, // Refined warm cinnabar-rose lacquer
+      roughness: 0.55,
+      metalness: 0.05
+    });
+    const glazedRoofMat = new THREE.MeshStandardMaterial({
+      color: 0x5c859e, // Subtle imperial porcelain-celadon blue glaze
+      roughness: 0.2,
+      metalness: 0.16,
+      flatShading: true
+    });
+
+    // Triple-tiered white marble circular altar with delicate brass trim rings
+    const altarTiers = [
+      { r: 0.88, h: 0.09, y: 0.045 },
+      { r: 0.73, h: 0.09, y: 0.135 },
+      { r: 0.58, h: 0.09, y: 0.225 }
+    ];
+    for (const a of altarTiers) {
+      const disk = new THREE.Mesh(new THREE.CylinderGeometry(a.r, a.r * 1.03, a.h, 24), marbleMat);
+      disk.position.y = a.y;
+      disk.castShadow = true;
+      disk.receiveShadow = true;
+      temple.add(disk);
+
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(a.r - 0.015, 0.012, 8, 32), this.brassMat);
+      trim.rotation.x = Math.PI / 2;
+      trim.position.y = a.y + a.h / 2;
+      temple.add(trim);
+    }
+
+    // Main circular hall drum + 12 delicate perimeter columns
+    const baseY = 0.27;
+    const hallWall = new THREE.Mesh(new THREE.CylinderGeometry(0.41, 0.42, 0.34, 24), wallMat);
+    hallWall.position.y = baseY + 0.17;
+    hallWall.castShadow = true;
+    hallWall.receiveShadow = true;
+    temple.add(hallWall);
+
+    const colGeo = new THREE.CylinderGeometry(0.018, 0.02, 0.33, 8);
+    for (let i = 0; i < 12; i++) {
+      const angle = (i * Math.PI * 2) / 12;
+      const col = new THREE.Mesh(colGeo, marbleMat);
+      col.position.set(Math.cos(angle) * 0.45, baseY + 0.165, Math.sin(angle) * 0.45);
+      col.castShadow = true;
+      temple.add(col);
+    }
+
+    // Triple-eave glazed conical roofs separated by ivory clerestory rings
+    const eaves = [
+      { y: baseY + 0.34, rTop: 0.34, rBot: 0.62, h: 0.16 },
+      { y: baseY + 0.56, rTop: 0.24, rBot: 0.5, h: 0.16 },
+      { y: baseY + 0.78, rTop: 0.04, rBot: 0.38, h: 0.24 }
+    ];
+
+    // Clerestory drums between roof tiers
+    const drum1 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.33, 0.1, 20), marbleMat);
+    drum1.position.y = baseY + 0.51;
+    temple.add(drum1);
+
+    const drum2 = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.24, 0.1, 20), marbleMat);
+    drum2.position.y = baseY + 0.73;
+    temple.add(drum2);
+
+    for (const e of eaves) {
+      const roof = new THREE.Mesh(new THREE.CylinderGeometry(e.rTop, e.rBot, e.h, 18), glazedRoofMat);
+      roof.position.y = e.y + e.h * 0.5;
+      roof.castShadow = true;
+      roof.receiveShadow = true;
+      temple.add(roof);
+
+      const eaveGold = new THREE.Mesh(new THREE.TorusGeometry(e.rBot, 0.01, 8, 28), this.brassMat);
+      eaveGold.rotation.x = Math.PI / 2;
+      eaveGold.position.y = e.y + 0.01;
+      temple.add(eaveGold);
+    }
+
+    // Brushed satin-brass imperial rooftop finial
+    const finialBase = new THREE.Mesh(new THREE.SphereGeometry(0.065, 14, 12), this.brassMat);
+    finialBase.position.y = baseY + 1.04;
+    finialBase.castShadow = true;
+    temple.add(finialBase);
+
+    const finialSpire = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.16, 12), this.brassMat);
+    finialSpire.position.y = baseY + 1.15;
+    temple.add(finialSpire);
+
+    this.group.add(temple);
+  }
+
+  private buildGreatWall(): void {
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xdfd0ba, roughness: 0.78 });
+    const parapetMat = new THREE.MeshStandardMaterial({ color: 0xcab699, roughness: 0.74 });
 
     const points = [
-      new THREE.Vector3(-0.3, 0.55, -1.78),
-      new THREE.Vector3(0.5, 0.56, -1.92),
-      new THREE.Vector3(1.3, 0.55, -1.75),
-      new THREE.Vector3(1.95, 0.52, -1.42)
+      new THREE.Vector3(-0.35, 0.67, -1.78),
+      new THREE.Vector3(0.45, 0.67, -1.94),
+      new THREE.Vector3(1.24, 0.65, -1.76),
+      new THREE.Vector3(1.92, 0.57, -1.38)
     ];
 
     for (let i = 0; i < points.length - 1; i++) {
@@ -307,64 +428,80 @@ export class CenterDiorama {
       const len = a.distanceTo(b);
       const angle = Math.atan2(b.x - a.x, b.z - a.z);
 
-      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.24, len), wallMat);
-      seg.position.set(mid.x, mid.y + 0.12, mid.z);
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, len), stoneMat);
+      seg.position.set(mid.x, mid.y + 0.09, mid.z);
       seg.rotation.y = angle;
       seg.castShadow = true;
       seg.receiveShadow = true;
       this.group.add(seg);
     }
 
-    // Two miniature beacon towers along the wall
+    // Crisp square watchtowers with brass roof accents
     for (const pt of [points[0], points[2]]) {
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.36, 0.28), wallMat);
-      tower.position.set(pt.x, pt.y + 0.18, pt.z);
+      const tower = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.28, 0.22), stoneMat);
+      tower.position.set(pt.x, pt.y + 0.14, pt.z);
       tower.castShadow = true;
       tower.receiveShadow = true;
       this.group.add(tower);
 
-      const top = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.32), capMat);
-      top.position.set(pt.x, pt.y + 0.38, pt.z);
-      top.castShadow = true;
-      this.group.add(top);
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.05, 0.25), parapetMat);
+      crown.position.set(pt.x, pt.y + 0.29, pt.z);
+      crown.castShadow = true;
+      this.group.add(crown);
     }
   }
 
-  private buildFoliage(): void {
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0xb78f6d, roughness: 0.85 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x8dbe9c, roughness: 0.78 });
-    const peachMat = new THREE.MeshStandardMaterial({ color: 0xf4b9c2, roughness: 0.72 });
+  /**
+   * Fine architectural scale-model cypress trees (proportionate and refined, not cartoon lollipops).
+   */
+  private buildScaleModelTrees(): void {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x9b7a5a, roughness: 0.85 });
+    const cypressMat = new THREE.MeshStandardMaterial({
+      color: 0x7da68b,
+      roughness: 0.72,
+      flatShading: true
+    });
+    const cypressLightMat = new THREE.MeshStandardMaterial({
+      color: 0x92b89d,
+      roughness: 0.72,
+      flatShading: true
+    });
 
-    const trees: Array<{ x: number; z: number; scale: number; blossom?: boolean }> = [
-      { x: 1.55, z: -0.35, scale: 1.0, blossom: true },
-      { x: 2.05, z: 0.15, scale: 0.85 },
-      { x: 1.25, z: 1.35, scale: 0.92, blossom: true },
-      { x: 2.35, z: 1.2, scale: 0.88 },
-      { x: -0.9, z: -0.8, scale: 0.9 },
-      { x: -1.35, z: 1.15, scale: 0.85 },
-      { x: 2.25, z: -2.2, scale: 0.95 },
-      { x: 3.15, z: -1.35, scale: 0.8, blossom: true }
+    const placements: Array<{ x: number; y: number; z: number; s: number; light?: boolean }> = [
+      { x: 1.56, y: 0.56, z: -0.32, s: 0.92 },
+      { x: 1.88, y: 0.55, z: 0.12, s: 0.76, light: true },
+      { x: 1.18, y: 0.56, z: 1.32, s: 0.82 },
+      { x: 2.15, y: 0.48, z: 1.18, s: 0.78, light: true },
+      { x: -0.82, y: 0.67, z: -0.78, s: 0.84 },
+      { x: -1.16, y: 0.66, z: 0.96, s: 0.74, light: true },
+      { x: 2.24, y: 0.54, z: -2.14, s: 0.86 },
+      { x: 2.66, y: 0.54, z: -1.68, s: 0.72, light: true }
     ];
 
-    for (const t of trees) {
+    for (const t of placements) {
       const tree = new THREE.Group();
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.24, 6), trunkMat);
-      trunk.position.y = 0.12;
-      trunk.castShadow = true;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 0.14, 6), trunkMat);
+      trunk.position.y = 0.07;
       tree.add(trunk);
 
-      const crown = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.22, 1),
-        t.blossom ? peachMat : pineMat
-      );
-      crown.position.y = 0.34;
-      crown.scale.set(1, 0.9, 1);
-      crown.castShadow = true;
-      crown.receiveShadow = true;
-      tree.add(crown);
+      const mat = t.light ? cypressLightMat : cypressMat;
+      const tier1 = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.22, 7), mat);
+      tier1.position.y = 0.2;
+      tier1.castShadow = true;
+      tree.add(tier1);
 
-      tree.scale.setScalar(t.scale);
-      tree.position.set(t.x, 0.5, t.z);
+      const tier2 = new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.2, 7), mat);
+      tier2.position.y = 0.33;
+      tier2.castShadow = true;
+      tree.add(tier2);
+
+      const tier3 = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.16, 7), mat);
+      tier3.position.y = 0.44;
+      tier3.castShadow = true;
+      tree.add(tier3);
+
+      tree.scale.setScalar(t.s);
+      tree.position.set(t.x, t.y, t.z);
       this.group.add(tree);
     }
   }
@@ -372,76 +509,85 @@ export class CenterDiorama {
   private buildPlaque(maxAnisotropy: number): void {
     const tex = createCenterPlaqueTexture(maxAnisotropy);
     const plaqueGroup = new THREE.Group();
-    plaqueGroup.position.set(-1.35, 0.35, 4.35);
+    plaqueGroup.position.set(-1.55, 0.34, 4.28);
 
-    const frame = new THREE.Mesh(
-      new THREE.BoxGeometry(3.65, 0.12, 1.28),
-      new THREE.MeshStandardMaterial({ color: 0xe2ceb2, roughness: 0.78 })
-    );
-    frame.castShadow = true;
-    frame.receiveShadow = true;
-    plaqueGroup.add(frame);
+    // Chamfered brushed-brass outer bezel
+    const bezel = new THREE.Mesh(new THREE.BoxGeometry(3.84, 0.09, 1.38), this.brassMat);
+    bezel.castShadow = true;
+    bezel.receiveShadow = true;
+    plaqueGroup.add(bezel);
 
+    // Ivory porcelain tablet face
     const face = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.45, 1.12),
-      new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 })
+      new THREE.BoxGeometry(3.66, 0.05, 1.22),
+      new THREE.MeshStandardMaterial({
+        map: tex,
+        roughness: 0.48,
+        metalness: 0.04
+      })
     );
-    face.rotation.x = -Math.PI / 2;
-    face.position.y = 0.065;
+    face.position.y = 0.045;
     face.receiveShadow = true;
     plaqueGroup.add(face);
 
     this.group.add(plaqueGroup);
   }
 
-  private buildFloatingClouds(): void {
+  /**
+   * Sculpted slender translucent porcelain cloud ribbons (祥云薄片), replacing puffy snowman clouds.
+   */
+  private buildCarvedCloudRibbons(): void {
+    const cloudShape = new THREE.Shape();
+    cloudShape.moveTo(-0.55, -0.06);
+    cloudShape.quadraticCurveTo(-0.62, 0.08, -0.38, 0.1);
+    cloudShape.quadraticCurveTo(-0.22, 0.26, 0.04, 0.22);
+    cloudShape.quadraticCurveTo(0.24, 0.28, 0.4, 0.12);
+    cloudShape.quadraticCurveTo(0.6, 0.1, 0.56, -0.05);
+    cloudShape.quadraticCurveTo(0.32, -0.1, 0, -0.08);
+    cloudShape.quadraticCurveTo(-0.3, -0.1, -0.55, -0.06);
+
+    const cloudGeo = new THREE.ExtrudeGeometry(cloudShape, {
+      depth: 0.055,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.018,
+      bevelSegments: 2
+    });
+    cloudGeo.rotateX(-Math.PI / 2);
+
     const cloudMat = new THREE.MeshStandardMaterial({
       color: 0xfffdf9,
-      roughness: 0.88,
-      metalness: 0
+      roughness: 0.42,
+      metalness: 0.02,
+      transparent: true,
+      opacity: 0.84
     });
 
     const configs = [
-      { x: -2.8, y: 2.35, z: -0.9, scale: 0.95, speed: 0.45, amp: 0.1, phase: 0 },
-      { x: 2.4, y: 2.15, z: -2.4, scale: 0.8, speed: 0.52, amp: 0.08, phase: 2.1 },
-      { x: -1.4, y: 2.05, z: 2.0, scale: 0.72, speed: 0.38, amp: 0.09, phase: 4.2 }
+      { x: -2.95, y: 2.24, z: -0.78, scale: 1.05, rotY: 0.25, speed: 0.35, phase: 0 },
+      { x: 2.35, y: 1.98, z: -2.45, scale: 0.85, rotY: -0.35, speed: 0.4, phase: 2.4 }
     ];
 
     for (const c of configs) {
-      const cloud = new THREE.Group();
-      const puffs: Array<[number, number, number, number]> = [
-        [0, 0, 0, 0.34],
-        [-0.28, -0.05, 0.04, 0.25],
-        [0.29, -0.04, -0.02, 0.26],
-        [0.06, 0.06, -0.14, 0.22]
-      ];
-      for (const [px, py, pz, r] of puffs) {
-        const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
-        puff.position.set(px, py, pz);
-        puff.scale.y = 0.76;
-        puff.castShadow = true;
-        cloud.add(puff);
-      }
-
-      cloud.scale.setScalar(c.scale);
-      cloud.position.set(c.x, c.y, c.z);
-      this.group.add(cloud);
-
-      this.clouds.push({
-        group: cloud,
-        baseY: c.y,
+      const mesh = new THREE.Mesh(cloudGeo, cloudMat);
+      mesh.position.set(c.x, c.y, c.z);
+      mesh.rotation.y = c.rotY;
+      mesh.scale.setScalar(c.scale);
+      this.group.add(mesh);
+      this.mists.push({
+        mesh,
         baseX: c.x,
+        baseY: c.y,
         speed: c.speed,
-        amplitude: c.amp,
         phase: c.phase
       });
     }
   }
 
   public update(elapsedTime: number): void {
-    for (const cloud of this.clouds) {
-      cloud.group.position.y = cloud.baseY + Math.sin(elapsedTime * cloud.speed + cloud.phase) * cloud.amplitude;
-      cloud.group.position.x = cloud.baseX + Math.cos(elapsedTime * cloud.speed * 0.55 + cloud.phase) * 0.16;
+    for (const m of this.mists) {
+      m.mesh.position.y = m.baseY + Math.sin(elapsedTime * m.speed + m.phase) * 0.05;
+      m.mesh.position.x = m.baseX + Math.cos(elapsedTime * m.speed * 0.5 + m.phase) * 0.12;
     }
   }
 }

@@ -1,7 +1,13 @@
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BOARD_TILES } from '../game/boardData';
 import type { TileData } from '../game/types';
 import { CenterDiorama } from './CenterDiorama';
+import {
+  createBrassMaterial,
+  createLinenTableTexture,
+  createWoodTextures
+} from './ProceduralMaterials';
 import { createTileTexture } from './TileTextureFactory';
 
 export const BOARD_METRICS = {
@@ -10,7 +16,7 @@ export const BOARD_METRICS = {
   tileGap: 0.08,
   edgeCount: 7,
   tileHeight: 0.24,
-  boardBaseHeight: 0.42
+  boardBaseHeight: 0.46
 } as const;
 
 const INNER_SPAN =
@@ -29,8 +35,8 @@ export interface TileMeshRecord {
   ownerColor: string | null;
 }
 
-const DEFAULT_BORDER_COLOR = 0xe6d9c7;
-const SELECTED_BORDER_COLOR = 0xe59d6d;
+const DEFAULT_BORDER_COLOR = 0xe5d8c4;
+const SELECTED_BORDER_COLOR = 0xd6965e;
 
 export class BoardBuilder {
   public readonly group = new THREE.Group();
@@ -41,20 +47,22 @@ export class BoardBuilder {
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'MonopolyBoard';
-    this.buildTabletopSurface();
-    this.buildWoodenFrame();
+    this.buildTabletopSurface(maxAnisotropy);
+    this.buildCraftedWoodenFrame(maxAnisotropy);
     this.buildTiles(maxAnisotropy);
     this.diorama = new CenterDiorama(maxAnisotropy);
     this.diorama.group.position.y = BOARD_METRICS.boardBaseHeight * 0.5;
     this.group.add(this.diorama.group);
   }
 
-  private buildTabletopSurface(): void {
-    // Wide warm studio tabletop plane to catch soft board shadows
-    const tableGeo = new THREE.CircleGeometry(52, 64);
+  private buildTabletopSurface(maxAnisotropy: number): void {
+    const linenTex = createLinenTableTexture(maxAnisotropy);
+
+    // Wide warm architectural linen tabletop catching soft shadows
+    const tableGeo = new THREE.CircleGeometry(54, 72);
     const tableMat = new THREE.MeshStandardMaterial({
-      color: 0xfbf7f0,
-      roughness: 0.9,
+      map: linenTex,
+      roughness: 0.88,
       metalness: 0.0
     });
     const table = new THREE.Mesh(tableGeo, tableMat);
@@ -63,12 +71,12 @@ export class BoardBuilder {
     table.receiveShadow = true;
     this.group.add(table);
 
-    // Subtle soft circular desk mat beneath the wooden board
-    const matGeo = new THREE.CylinderGeometry(14.4, 14.6, 0.04, 64);
+    // Subtle circular travertine/sandstone desk pad framed by a hairline brass ring
+    const matGeo = new THREE.CylinderGeometry(14.5, 14.65, 0.035, 72);
     const matMaterial = new THREE.MeshStandardMaterial({
-      color: 0xf4ece0,
-      roughness: 0.88,
-      metalness: 0.0
+      color: 0xf1e8da,
+      roughness: 0.84,
+      metalness: 0.01
     });
     const deskMat = new THREE.Mesh(matGeo, matMaterial);
     deskMat.position.y = 0.0;
@@ -76,50 +84,78 @@ export class BoardBuilder {
     this.group.add(deskMat);
   }
 
-  private buildWoodenFrame(): void {
+  private buildCraftedWoodenFrame(maxAnisotropy: number): void {
     const outerSpan = (BOARD_HALF_SPAN + BOARD_METRICS.cornerSize / 2) * 2; // 17.09
-    const traySize = outerSpan + 1.15; // 18.24
+    const traySize = outerSpan + 1.3; // 18.39
 
-    // Main warm birch-wood tabletop tray
-    const trayGeo = new THREE.BoxGeometry(traySize, BOARD_METRICS.boardBaseHeight, traySize);
-    const trayMat = new THREE.MeshStandardMaterial({
-      color: 0xe3ceb2,
-      roughness: 0.78,
-      metalness: 0.02
+    const woodTex = createWoodTextures(maxAnisotropy);
+    woodTex.map.repeat.set(3, 3);
+    woodTex.bumpMap.repeat.set(3, 3);
+
+    const woodMat = new THREE.MeshStandardMaterial({
+      map: woodTex.map,
+      bumpMap: woodTex.bumpMap,
+      bumpScale: 0.022,
+      roughness: 0.56,
+      metalness: 0.04
     });
-    const tray = new THREE.Mesh(trayGeo, trayMat);
+
+    const woodTrimTex = createWoodTextures(maxAnisotropy);
+    woodTrimTex.map.repeat.set(4, 1);
+    woodTrimTex.bumpMap.repeat.set(4, 1);
+    const woodTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xe6d4bc,
+      map: woodTrimTex.map,
+      bumpMap: woodTrimTex.bumpMap,
+      bumpScale: 0.025,
+      roughness: 0.5,
+      metalness: 0.05
+    });
+
+    const brassMat = createBrassMaterial();
+
+    // Beveled oak main tabletop board body (RoundedBoxGeometry catches crisp studio edge highlights)
+    const trayGeo = new RoundedBoxGeometry(traySize, BOARD_METRICS.boardBaseHeight, traySize, 4, 0.09);
+    const tray = new THREE.Mesh(trayGeo, woodMat);
     tray.position.y = BOARD_METRICS.boardBaseHeight / 2;
     tray.castShadow = true;
     tray.receiveShadow = true;
     this.group.add(tray);
 
-    // Cream linen recessed deck under the 32 tiles
-    const deckGeo = new THREE.BoxGeometry(outerSpan + 0.34, 0.06, outerSpan + 0.34);
+    // Subtle dark-oak recessed shadow step underneath the board for floating sculptural depth
+    const footGeo = new RoundedBoxGeometry(traySize - 0.65, 0.08, traySize - 0.65, 2, 0.03);
+    const footMat = new THREE.MeshStandardMaterial({
+      color: 0xb79976,
+      roughness: 0.72,
+      metalness: 0.04
+    });
+    const foot = new THREE.Mesh(footGeo, footMat);
+    foot.position.y = 0.03;
+    foot.castShadow = true;
+    this.group.add(foot);
+
+    // Warm cream suede/linen recessed deck under the 32 tiles
+    const deckGeo = new THREE.BoxGeometry(outerSpan + 0.34, 0.05, outerSpan + 0.34);
     const deckMat = new THREE.MeshStandardMaterial({
-      color: 0xf7f0e6,
-      roughness: 0.88,
+      color: 0xf4ece0,
+      roughness: 0.85,
       metalness: 0.0
     });
     const deck = new THREE.Mesh(deckGeo, deckMat);
-    deck.position.y = BOARD_METRICS.boardBaseHeight + 0.02;
+    deck.position.y = BOARD_METRICS.boardBaseHeight + 0.015;
     deck.receiveShadow = true;
     this.group.add(deck);
 
-    // Warm maple perimeter trim bars framing the outer wooden tray
-    const trimMat = new THREE.MeshStandardMaterial({
-      color: 0xd9be9b,
-      roughness: 0.72,
-      metalness: 0.03
-    });
-    const trimThick = 0.32;
-    const trimH = 0.14;
-    const trimY = BOARD_METRICS.boardBaseHeight + trimH / 2 - 0.01;
+    // Beveled wood outer rim rails
+    const trimThick = 0.4;
+    const trimH = 0.16;
+    const trimY = BOARD_METRICS.boardBaseHeight + trimH / 2 - 0.02;
     const offset = traySize / 2 - trimThick / 2;
 
-    const northSouthGeo = new THREE.BoxGeometry(traySize, trimH, trimThick);
-    const eastWestGeo = new THREE.BoxGeometry(trimThick, trimH, traySize - trimThick * 2);
+    const northSouthGeo = new RoundedBoxGeometry(traySize, trimH, trimThick, 3, 0.035);
+    const eastWestGeo = new RoundedBoxGeometry(trimThick, trimH, traySize - trimThick * 2 + 0.04, 3, 0.035);
 
-    const northTrim = new THREE.Mesh(northSouthGeo, trimMat);
+    const northTrim = new THREE.Mesh(northSouthGeo, woodTrimMat);
     northTrim.position.set(0, trimY, -offset);
     northTrim.castShadow = true;
     northTrim.receiveShadow = true;
@@ -127,7 +163,7 @@ export class BoardBuilder {
     const southTrim = northTrim.clone();
     southTrim.position.set(0, trimY, offset);
 
-    const westTrim = new THREE.Mesh(eastWestGeo, trimMat);
+    const westTrim = new THREE.Mesh(eastWestGeo, woodTrimMat);
     westTrim.position.set(-offset, trimY, 0);
     westTrim.castShadow = true;
     westTrim.receiveShadow = true;
@@ -137,24 +173,70 @@ export class BoardBuilder {
 
     this.group.add(northTrim, southTrim, westTrim, eastTrim);
 
-    // Inner courtyard wooden curb separating tiles from the central China diorama
+    // Brushed satin-brass inlay fillet running along the inner perimeter of the outer wooden rim
+    const inlaySpan = traySize - trimThick * 2 + 0.04;
+    const inlayThick = 0.045;
+    const inlayY = trimY + trimH / 2 - 0.008;
+    const inlayOff = inlaySpan / 2;
+
+    const inNS = new THREE.BoxGeometry(inlaySpan + inlayThick, 0.022, inlayThick);
+    const inEW = new THREE.BoxGeometry(inlayThick, 0.022, inlaySpan - inlayThick);
+
+    const bN = new THREE.Mesh(inNS, brassMat);
+    bN.position.set(0, inlayY, -inlayOff);
+    const bS = bN.clone();
+    bS.position.set(0, inlayY, inlayOff);
+    const bW = new THREE.Mesh(inEW, brassMat);
+    bW.position.set(-inlayOff, inlayY, 0);
+    const bE = bW.clone();
+    bE.position.set(inlayOff, inlayY, 0);
+    this.group.add(bN, bS, bW, bE);
+
+    // Four boutique brushed-brass corner L-brackets wrapping the outer wooden corners
+    const cornerSigns: Array<[number, number]> = [
+      [1, 1],
+      [-1, 1],
+      [-1, -1],
+      [1, -1]
+    ];
+    const armLen = 1.15;
+    const armW = 0.44;
+    const armH = 0.19;
+    const cornerPos = traySize / 2;
+
+    for (const [sx, sz] of cornerSigns) {
+      const capGroup = new THREE.Group();
+      const armX = new THREE.Mesh(new RoundedBoxGeometry(armLen, armH, armW, 2, 0.02), brassMat);
+      armX.position.set(sx * (cornerPos - armLen / 2 + 0.02), trimY + 0.005, sz * (cornerPos - armW / 2 + 0.02));
+      armX.castShadow = true;
+      capGroup.add(armX);
+
+      const armZ = new THREE.Mesh(new RoundedBoxGeometry(armW, armH, armLen, 2, 0.02), brassMat);
+      armZ.position.set(sx * (cornerPos - armW / 2 + 0.02), trimY + 0.005, sz * (cornerPos - armLen / 2 + 0.02));
+      armZ.castShadow = true;
+      capGroup.add(armZ);
+
+      this.group.add(capGroup);
+    }
+
+    // Inner wooden courtyard curb separating tiles from the glazed celadon diorama
     const innerCurbSpan = INNER_SPAN + 0.12;
     const curbThick = 0.16;
     const curbH = 0.16;
     const curbY = BOARD_METRICS.boardBaseHeight + curbH / 2 - 0.01;
     const curbOffset = innerCurbSpan / 2 - curbThick / 2;
 
-    const innerNS = new THREE.BoxGeometry(innerCurbSpan, curbH, curbThick);
-    const innerEW = new THREE.BoxGeometry(curbThick, curbH, innerCurbSpan - curbThick * 2);
+    const innerNS = new RoundedBoxGeometry(innerCurbSpan, curbH, curbThick, 2, 0.02);
+    const innerEW = new RoundedBoxGeometry(curbThick, curbH, innerCurbSpan - curbThick * 2 + 0.02, 2, 0.02);
 
-    const cNorth = new THREE.Mesh(innerNS, trimMat);
+    const cNorth = new THREE.Mesh(innerNS, woodTrimMat);
     cNorth.position.set(0, curbY, -curbOffset);
     cNorth.receiveShadow = true;
 
     const cSouth = cNorth.clone();
     cSouth.position.set(0, curbY, curbOffset);
 
-    const cWest = new THREE.Mesh(innerEW, trimMat);
+    const cWest = new THREE.Mesh(innerEW, woodTrimMat);
     cWest.position.set(-curbOffset, curbY, 0);
     cWest.receiveShadow = true;
 
@@ -175,7 +257,6 @@ export class BoardBuilder {
     const step = edgeWidth + tileGap;
     const firstOffset = BOARD_HALF_SPAN - (cornerSize / 2 + tileGap + edgeWidth / 2);
 
-    // Corners: 0 (SE), 8 (SW), 16 (NW), 24 (NE)
     if (tile.id === 0) {
       return { x: BOARD_HALF_SPAN, z: BOARD_HALF_SPAN, width: cornerSize, depth: cornerSize, rotationY: 0 };
     }
@@ -207,7 +288,6 @@ export class BoardBuilder {
       };
     }
 
-    // Side 0: South edge (1..7, moving -X)
     if (tile.id >= 1 && tile.id <= 7) {
       const idx = tile.id - 1;
       return {
@@ -219,7 +299,6 @@ export class BoardBuilder {
       };
     }
 
-    // Side 1: West edge (9..15, moving -Z)
     if (tile.id >= 9 && tile.id <= 15) {
       const idx = tile.id - 9;
       return {
@@ -231,7 +310,6 @@ export class BoardBuilder {
       };
     }
 
-    // Side 2: North edge (17..23, moving +X)
     if (tile.id >= 17 && tile.id <= 23) {
       const idx = tile.id - 17;
       return {
@@ -243,7 +321,6 @@ export class BoardBuilder {
       };
     }
 
-    // Side 3: East edge (25..31, moving +Z)
     const idx = tile.id - 25;
     return {
       x: BOARD_HALF_SPAN,
@@ -256,12 +333,26 @@ export class BoardBuilder {
 
   private buildTiles(maxAnisotropy: number): void {
     const sideCardMat = new THREE.MeshStandardMaterial({
-      color: 0xf9f3e9,
-      roughness: 0.72,
-      metalness: 0.0
+      color: 0xf4ecdf,
+      roughness: 0.56,
+      metalness: 0.03
     });
 
-    const baseY = BOARD_METRICS.boardBaseHeight + 0.05;
+    const baseY = BOARD_METRICS.boardBaseHeight + 0.04;
+    const cornerPlinthGeo = new RoundedBoxGeometry(
+      BOARD_METRICS.cornerSize,
+      0.14,
+      BOARD_METRICS.cornerSize,
+      2,
+      0.03
+    );
+    const edgePlinthGeo = new RoundedBoxGeometry(
+      BOARD_METRICS.edgeWidth,
+      0.14,
+      BOARD_METRICS.cornerSize,
+      2,
+      0.03
+    );
 
     for (const tile of BOARD_TILES) {
       const tf = this.computeTileTransform(tile);
@@ -270,30 +361,29 @@ export class BoardBuilder {
       tileGroup.rotation.y = tf.rotationY;
       tileGroup.userData = { tileId: tile.id };
 
-      // 1. Owner-colorable raised base border plinth
+      // 1. Chamfered ceramic owner-colorable base plinth (shared geometry)
       const borderMaterial = new THREE.MeshStandardMaterial({
         color: DEFAULT_BORDER_COLOR,
-        roughness: 0.7,
-        metalness: 0.02
+        roughness: 0.46,
+        metalness: 0.06
       });
-      const plinthGeo = new THREE.BoxGeometry(tf.width, 0.14, tf.depth);
-      const plinth = new THREE.Mesh(plinthGeo, borderMaterial);
+      const plinth = new THREE.Mesh(tile.isCorner ? cornerPlinthGeo : edgePlinthGeo, borderMaterial);
       plinth.position.y = 0.07;
       plinth.castShadow = true;
       plinth.receiveShadow = true;
       plinth.userData = { tileId: tile.id };
       tileGroup.add(plinth);
 
-      // 2. Cream ceramic card block with crisp CanvasTexture on top face
+      // 2. Satin porcelain-paper top tile face with editorial CanvasTexture (fast IBL-lit PBR)
       const texture = createTileTexture(tile, maxAnisotropy);
       const topMaterial = new THREE.MeshStandardMaterial({
         map: texture,
-        roughness: 0.62,
-        metalness: 0.0
+        roughness: 0.42,
+        metalness: 0.04
       });
 
-      const cardW = tf.width - 0.1;
-      const cardD = tf.depth - 0.1;
+      const cardW = tf.width - 0.11;
+      const cardD = tf.depth - 0.11;
       const cardH = BOARD_METRICS.tileHeight - 0.1;
       const cardGeo = new THREE.BoxGeometry(cardW, cardH, cardD);
       const materials: THREE.Material[] = [
@@ -305,7 +395,7 @@ export class BoardBuilder {
         sideCardMat
       ];
       const cardMesh = new THREE.Mesh(cardGeo, materials);
-      cardMesh.position.y = 0.14 + cardH / 2 - 0.01;
+      cardMesh.position.y = 0.14 + cardH / 2 - 0.015;
       cardMesh.castShadow = true;
       cardMesh.receiveShadow = true;
       cardMesh.userData = { tileId: tile.id };
@@ -314,7 +404,7 @@ export class BoardBuilder {
       this.group.add(tileGroup);
       this.interactiveMeshes.push(cardMesh, plinth);
 
-      const surfaceY = baseY + 0.14 + cardH - 0.01;
+      const surfaceY = baseY + 0.14 + cardH - 0.015;
       this.tiles.set(tile.id, {
         data: tile,
         group: tileGroup,
@@ -336,18 +426,12 @@ export class BoardBuilder {
     return this.tiles.get(tileId)?.data;
   }
 
-  /**
-   * Returns world coordinates of the top surface center of a tile.
-   */
   public getTileWorldPosition(tileId: number): THREE.Vector3 {
     const rec = this.tiles.get(tileId);
     if (!rec) return new THREE.Vector3(0, 0.75, 0);
     return rec.worldCenter.clone();
   }
 
-  /**
-   * Returns a 2x2 anti-overlap slot position on the tile for player pieces (Stage 2).
-   */
   public getTileSlotPosition(tileId: number, playerSlot: number): THREE.Vector3 {
     const rec = this.tiles.get(tileId);
     if (!rec) return new THREE.Vector3(0, 0.75, 0);
@@ -364,9 +448,6 @@ export class BoardBuilder {
     return rec.worldCenter.clone().add(localOffset);
   }
 
-  /**
-   * Returns outward-facing horizontal unit vector for turn-based camera alignment (Stage 2).
-   */
   public getTileOutwardNormal(tileId: number): THREE.Vector3 {
     const rec = this.tiles.get(tileId);
     if (!rec) return new THREE.Vector3(0, 0, 1);
@@ -375,9 +456,6 @@ export class BoardBuilder {
     return normal.normalize();
   }
 
-  /**
-   * Update tile plinth border color when purchased or returned to bank (Stage 3).
-   */
   public setTileOwnerVisual(tileId: number, colorHex: string | null): void {
     const rec = this.tiles.get(tileId);
     if (!rec) return;
@@ -412,7 +490,6 @@ export class BoardBuilder {
   public update(deltaTime: number, elapsedTime: number): void {
     this.diorama.update(elapsedTime);
 
-    // Smooth gentle spring-lift for selected tile
     const lerpFactor = Math.min(1, deltaTime * 12);
     for (const rec of this.tiles.values()) {
       const targetY = rec.data.id === this.selectedTileId ? rec.baseY + 0.14 : rec.baseY;
