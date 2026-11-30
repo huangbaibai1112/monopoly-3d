@@ -4,7 +4,13 @@ export default defineConfig({
   base: './',
   server: {
     host: true,
-    port: 5173
+    port: 5173,
+    allowedHosts: true
+  },
+  preview: {
+    host: true,
+    port: 4173,
+    allowedHosts: true
   },
   build: {
     sourcemap: false,
