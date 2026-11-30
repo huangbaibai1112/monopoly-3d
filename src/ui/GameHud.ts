@@ -1,5 +1,6 @@
 import { AI_PERSONALITIES } from '../game/aiProfiles';
 import { BOARD_TILES } from '../game/boardData';
+import { soundEffects } from '../game/soundEffects';
 import type {
   EventCard,
   GameSnapshot,
@@ -15,7 +16,8 @@ export interface GameHudHandlers {
   onResetCamera: () => void;
   onOverviewCamera: () => void;
   onToggleSpeed: () => 1 | 2;
-  onRestartGame: () => void;
+  onEndGameConfirmed: () => void;
+  onPlayAgain: () => void;
   onFocusPlayer: (playerId: number) => void;
   onCloseTileCard: () => void;
 }
@@ -34,6 +36,7 @@ const LEVEL_LABELS = ['空地（已插旗）', '1 级小屋', '2 级洋房', '3 
 export class GameHud {
   private readonly root: HTMLElement;
   private readonly handlers: GameHudHandlers;
+  private readonly gameplayLayerEl: HTMLDivElement;
 
   private readonly roundTagEl: HTMLSpanElement;
   private readonly diceBadgeEl: HTMLSpanElement;
@@ -43,6 +46,7 @@ export class GameHud {
   private readonly logListEl: HTMLDivElement;
   private readonly rollBtn: HTMLButtonElement;
   private readonly speedBtn: HTMLButtonElement;
+  private readonly muteBtn: HTMLButtonElement;
   private readonly tileCardEl: HTMLDivElement;
   private readonly modalBackdropEl: HTMLDivElement;
 
@@ -55,6 +59,10 @@ export class GameHud {
     this.root = root;
     this.handlers = handlers;
     this.root.innerHTML = '';
+
+    this.gameplayLayerEl = document.createElement('div');
+    this.gameplayLayerEl.className = 'hud-gameplay-layer is-hidden';
+    this.root.appendChild(this.gameplayLayerEl);
 
     // 1. Top-left Brand & Round Badge
     const headerCard = document.createElement('div');
@@ -70,12 +78,12 @@ export class GameHud {
     `;
     this.roundTagEl = headerCard.querySelector('#hud-round-tag') as HTMLSpanElement;
     this.diceBadgeEl = headerCard.querySelector('#hud-dice-tag') as HTMLSpanElement;
-    this.root.appendChild(headerCard);
+    this.gameplayLayerEl.appendChild(headerCard);
 
     // 2. Top-center lightweight Toast
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'hud-toast is-hidden';
-    this.root.appendChild(this.toastEl);
+    this.gameplayLayerEl.appendChild(this.toastEl);
 
     // 3. Right-side Sidebar (4-player assets + collapsible recent logs)
     const rightSidebar = document.createElement('aside');
@@ -100,6 +108,7 @@ export class GameHud {
     this.logToggleBtn.className = 'log-toggle-btn';
     this.logToggleBtn.innerHTML = `<span>最近记录</span><span class="log-caret">展开 ▾</span>`;
     this.logToggleBtn.addEventListener('click', () => {
+      soundEffects.playClick();
       this.logsExpanded = !this.logsExpanded;
       this.logListEl.classList.toggle('is-collapsed', !this.logsExpanded);
       const caret = this.logToggleBtn.querySelector('.log-caret');
@@ -111,17 +120,30 @@ export class GameHud {
     logCard.append(this.logToggleBtn, this.logListEl);
 
     rightSidebar.append(rosterCard, logCard);
-    this.root.appendChild(rightSidebar);
+    this.gameplayLayerEl.appendChild(rightSidebar);
 
     // 4. Bottom-right Action Controls
     const actionDock = document.createElement('div');
     actionDock.className = 'hud-controls';
+
+    this.muteBtn = document.createElement('button');
+    this.muteBtn.type = 'button';
+    this.muteBtn.className = `hud-btn hud-btn-compact${soundEffects.isMuted() ? ' is-active' : ''}`;
+    this.muteBtn.textContent = soundEffects.isMuted() ? '静音' : '音效';
+    this.muteBtn.title = '切换音效静音开关';
+    this.muteBtn.addEventListener('click', () => {
+      const muted = soundEffects.toggleMuted();
+      this.muteBtn.textContent = muted ? '静音' : '音效';
+      this.muteBtn.classList.toggle('is-active', muted);
+      this.showToast(muted ? '已静音' : '已开启轻音效');
+    });
 
     this.speedBtn = document.createElement('button');
     this.speedBtn.type = 'button';
     this.speedBtn.className = 'hud-btn hud-btn-compact';
     this.speedBtn.textContent = '1x';
     this.speedBtn.addEventListener('click', () => {
+      soundEffects.playClick();
       const next = this.handlers.onToggleSpeed();
       this.speedBtn.textContent = `${next}x`;
       this.speedBtn.classList.toggle('is-active', next === 2);
@@ -131,19 +153,30 @@ export class GameHud {
     overviewBtn.type = 'button';
     overviewBtn.className = 'hud-btn';
     overviewBtn.textContent = '全景';
-    overviewBtn.addEventListener('click', () => this.handlers.onOverviewCamera());
+    overviewBtn.addEventListener('click', () => {
+      soundEffects.playClick();
+      this.handlers.onOverviewCamera();
+    });
 
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'hud-btn';
-    resetBtn.textContent = '视角复位';
-    resetBtn.addEventListener('click', () => this.handlers.onResetCamera());
+    resetBtn.textContent = '复位';
+    resetBtn.title = '回到当前玩家回合视角';
+    resetBtn.addEventListener('click', () => {
+      soundEffects.playClick();
+      this.handlers.onResetCamera();
+    });
 
-    const restartBtn = document.createElement('button');
-    restartBtn.type = 'button';
-    restartBtn.className = 'hud-btn';
-    restartBtn.textContent = '重开';
-    restartBtn.addEventListener('click', () => this.handlers.onRestartGame());
+    const endBtn = document.createElement('button');
+    endBtn.type = 'button';
+    endBtn.className = 'hud-btn';
+    endBtn.textContent = '结束';
+    endBtn.title = '主动结束本局并清空本地存档';
+    endBtn.addEventListener('click', () => {
+      soundEffects.playClick();
+      this.showEndGameConfirmModal();
+    });
 
     this.rollBtn = document.createElement('button');
     this.rollBtn.type = 'button';
@@ -151,25 +184,73 @@ export class GameHud {
     this.rollBtn.textContent = '掷骰子';
     this.rollBtn.addEventListener('click', () => this.handlers.onRollDice());
 
-    actionDock.append(this.speedBtn, overviewBtn, resetBtn, restartBtn, this.rollBtn);
-    this.root.appendChild(actionDock);
+    actionDock.append(this.muteBtn, this.speedBtn, overviewBtn, resetBtn, endBtn, this.rollBtn);
+    this.gameplayLayerEl.appendChild(actionDock);
 
     // 5. Floating Tile Details Card
     this.tileCardEl = document.createElement('div');
     this.tileCardEl.className = 'hud-card tile-inspector is-hidden';
-    this.root.appendChild(this.tileCardEl);
+    this.gameplayLayerEl.appendChild(this.tileCardEl);
 
-    // 6. Modal Backdrop for Buy/Upgrade, Event Card, and Game Over Rankings
+    // 6. Modal Backdrop for Buy/Upgrade, Event Card, Confirm End, and Rankings
     this.modalBackdropEl = document.createElement('div');
     this.modalBackdropEl.className = 'hud-modal-backdrop is-hidden';
-    this.root.appendChild(this.modalBackdropEl);
+    this.gameplayLayerEl.appendChild(this.modalBackdropEl);
+  }
+
+  public setGameplayVisible(visible: boolean): void {
+    this.gameplayLayerEl.classList.toggle('is-hidden', !visible);
+    if (!visible) {
+      this.inspectedTile = null;
+      this.tileCardEl.classList.add('is-hidden');
+      this.modalBackdropEl.classList.add('is-hidden');
+      this.modalBackdropEl.innerHTML = '';
+    }
+  }
+
+  private showEndGameConfirmModal(): void {
+    this.modalBackdropEl.innerHTML = `
+      <div class="hud-card modal-card">
+        <div class="modal-banner" style="background: #9a5d47">
+          <span>主动结束对局</span>
+          <span>存档将清空</span>
+        </div>
+        <div class="modal-body">
+          <h2 class="modal-title">确认结束当前《中国之旅》？</h2>
+          <p class="modal-desc">结束后将立即清空浏览器中的本地自动存档记录，并返回游戏封面重新配置开局。</p>
+          <div class="modal-actions">
+            <button type="button" class="hud-btn" id="modal-end-cancel">继续游玩</button>
+            <button type="button" class="hud-btn hud-btn-primary" id="modal-end-confirm">确认结束并清空</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const close = () => {
+      this.modalBackdropEl.classList.add('is-hidden');
+      this.modalBackdropEl.innerHTML = '';
+    };
+
+    this.modalBackdropEl.querySelector('#modal-end-cancel')?.addEventListener('click', () => {
+      soundEffects.playClick();
+      close();
+    });
+    this.modalBackdropEl.querySelector('#modal-end-confirm')?.addEventListener('click', () => {
+      soundEffects.playClick();
+      close();
+      this.handlers.onEndGameConfirmed();
+    });
+    this.modalBackdropEl.classList.remove('is-hidden');
   }
 
   public updateState(snapshot: GameSnapshot): void {
     this.latestSnapshot = snapshot;
 
-    // Update round pill
-    this.roundTagEl.textContent = `第 ${snapshot.round} / ${snapshot.maxRounds} 回合`;
+    // Update round pill (supports fixed rounds or unlimited elimination mode)
+    this.roundTagEl.textContent =
+      snapshot.maxRounds > 0
+        ? `第 ${snapshot.round} / ${snapshot.maxRounds} 回合`
+        : `第 ${snapshot.round} 回合 · 淘汰制`;
 
     // Update last dice badge
     if (snapshot.lastDice) {
@@ -518,9 +599,10 @@ export class GameHud {
     `;
 
     this.modalBackdropEl.querySelector('#modal-play-again')?.addEventListener('click', () => {
+      soundEffects.playClick();
       this.modalBackdropEl.classList.add('is-hidden');
       this.modalBackdropEl.innerHTML = '';
-      this.handlers.onRestartGame();
+      this.handlers.onPlayAgain();
     });
     this.modalBackdropEl.classList.remove('is-hidden');
   }

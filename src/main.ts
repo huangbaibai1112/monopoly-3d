@@ -1,8 +1,9 @@
 import './styles/main.css';
 import { GameEngine } from './game/GameEngine';
-import type { GameConfig } from './game/types';
+import { loadGameRecord } from './game/storage';
 import { SceneManager } from './scene/SceneManager';
 import { GameHud } from './ui/GameHud';
+import { OverlayScreens } from './ui/OverlayScreens';
 
 const sceneContainer = document.getElementById('scene-container');
 const hudRoot = document.getElementById('hud-root');
@@ -11,19 +12,9 @@ if (!sceneContainer || !hudRoot) {
   throw new Error('Failed to find #scene-container or #hud-root in index.html');
 }
 
-const DEFAULT_STAGE3_CONFIG: GameConfig = {
-  players: [
-    { presetId: 0, control: 'human' },
-    { presetId: 1, control: 'ai' },
-    { presetId: 2, control: 'ai' },
-    { presetId: 3, control: 'ai' }
-  ],
-  maxRounds: 20,
-  startingCash: 15000
-};
-
 let hud: GameHud | null = null;
 let engine: GameEngine | null = null;
+let overlays: OverlayScreens | null = null;
 
 const sceneManager = new SceneManager({
   container: sceneContainer,
@@ -48,9 +39,15 @@ hud = new GameHud(hudRoot, {
     hud?.showToast(`动画与 AI 节奏已切换为 ${next}x`);
     return next;
   },
-  onRestartGame: () => {
-    engine?.startNewGame(DEFAULT_STAGE3_CONFIG);
-    hud?.showToast('已开启新一局《中国之旅》');
+  onEndGameConfirmed: () => {
+    engine?.abortGame();
+    hud?.setGameplayVisible(false);
+    overlays?.showTitle(null);
+  },
+  onPlayAgain: () => {
+    hud?.setGameplayVisible(false);
+    sceneManager.enterShowcasePreview();
+    overlays?.showSetup();
   },
   onFocusPlayer: (playerId) => {
     if (sceneManager.isMoving()) return;
@@ -72,4 +69,17 @@ engine = new GameEngine(sceneManager, {
   }
 });
 
-engine.startNewGame(DEFAULT_STAGE3_CONFIG);
+overlays = new OverlayScreens(hudRoot, {
+  onStartNewGame: (config) => {
+    hud?.setGameplayVisible(true);
+    engine?.startNewGame(config);
+  },
+  onContinueSavedGame: (saved) => {
+    hud?.setGameplayVisible(true);
+    engine?.restoreSavedGame(saved);
+  }
+});
+
+// Launch on the cream-tabletop Title Screen with slowly rotating 3D board preview
+sceneManager.enterShowcasePreview();
+overlays.showTitle(loadGameRecord());

@@ -1,6 +1,8 @@
 import { evaluateAiBuy, evaluateAiUpgrade } from './aiProfiles';
 import { BOARD_TILES } from './boardData';
 import { drawEventCard } from './eventCards';
+import { soundEffects } from './soundEffects';
+import { clearGameRecord, saveGameRecord, type SavedGameRecord } from './storage';
 import {
   CHARACTER_PRESETS,
   type EventCard,
@@ -36,6 +38,7 @@ export class GameEngine {
   private nextLogId = 1;
 
   private round = 1;
+  /** 0 means unlimited elimination mode (until 1 survivor remains) */
   private maxRounds = 20;
   private activePlayerId = 0;
   private phase: TurnPhase = 'waiting_roll';
@@ -62,7 +65,6 @@ export class GameEngine {
     this.nextLogId = 1;
     this.actedThisRound.clear();
 
-    // Initialize players
     this.players = config.players.map((pCfg, idx) => {
       const basePreset = CHARACTER_PRESETS.find((c) => c.id === pCfg.presetId) ?? CHARACTER_PRESETS[idx % 4];
       const preset = { ...basePreset, id: idx };
@@ -77,7 +79,6 @@ export class GameEngine {
       };
     });
 
-    // Initialize purchasable properties
     this.properties = {};
     for (const tile of BOARD_TILES) {
       if (tile.type === 'city' || tile.type === 'hub') {
@@ -89,18 +90,74 @@ export class GameEngine {
       }
     }
 
-    // Reset 3D board & pieces
     this.scene.resetPieces(this.players.map((p) => p.preset));
 
     this.activePlayerId = this.players[0]?.id ?? 0;
     this.phase = 'waiting_roll';
     this.scene.setActivePlayer(this.activePlayerId, true);
 
-    this.pushLog(`新局开启！共 ${this.players.length} 位旅人，上限 ${this.maxRounds} 完整回合。`);
+    const modeDesc = this.maxRounds > 0 ? `上限 ${this.maxRounds} 完整回合` : '淘汰制（决出最后胜者）';
+    this.pushLog(`新局开启！共 ${this.players.length} 位旅人，${modeDesc}。`);
+    this.persistProgress();
     this.emitState();
 
-    // Trigger AI automatically if first player is AI
     void this.prepareTurnStart(version);
+  }
+
+  public restoreSavedGame(saved: SavedGameRecord): void {
+    this.sessionVersion += 1;
+    const version = this.sessionVersion;
+
+    this.round = saved.round;
+    this.maxRounds = saved.maxRounds;
+    this.activePlayerId = saved.activePlayerId;
+    this.actedThisRound = new Set(saved.actedThisRound ?? []);
+    this.players = saved.players.map((p) => ({ ...p, preset: { ...p.preset } }));
+    this.properties = Object.fromEntries(
+      Object.entries(saved.properties).map(([k, v]) => [Number(k), { ...v }])
+    );
+    this.logs = [...(saved.logs ?? [])];
+    this.nextLogId = this.logs.reduce((acc, item) => Math.max(acc, item.id + 1), 1);
+    this.lastDice = saved.lastDice ? [...saved.lastDice] as [number, number] : null;
+    this.rankings = null;
+    this.phase = 'waiting_roll';
+
+    this.scene.restoreSavedVisuals(this.players, this.properties);
+    this.scene.setActivePlayer(this.activePlayerId, true);
+
+    this.pushLog(`已恢复上次存档，继续第 ${this.round} 回合对局。`);
+    this.emitState();
+
+    void this.prepareTurnStart(version);
+  }
+
+  /**
+   * Creator-initiated early termination: cancels running turn tasks and clears localStorage save.
+   */
+  public abortGame(): void {
+    this.sessionVersion += 1;
+    this.phase = 'waiting_roll';
+    clearGameRecord();
+    this.scene.resetPieces(CHARACTER_PRESETS);
+    this.scene.enterShowcasePreview();
+  }
+
+  private persistProgress(): void {
+    if (this.phase === 'game_over' || this.players.length === 0) return;
+    saveGameRecord({
+      version: 1,
+      savedAt: Date.now(),
+      round: this.round,
+      maxRounds: this.maxRounds,
+      activePlayerId: this.activePlayerId,
+      actedThisRound: Array.from(this.actedThisRound),
+      players: this.players.map((p) => ({ ...p, preset: { ...p.preset } })),
+      properties: Object.fromEntries(
+        Object.entries(this.properties).map(([k, v]) => [Number(k), { ...v }])
+      ),
+      logs: this.logs.slice(0, 30),
+      lastDice: this.lastDice ? [...this.lastDice] as [number, number] : null
+    });
   }
 
   public getSnapshot(): GameSnapshot {
@@ -218,6 +275,7 @@ export class GameEngine {
     this.emitState();
 
     // Roll 3D ivory dice in the southern courtyard
+    soundEffects.playDiceRoll();
     await this.scene.rollDice3D(d1, d2);
     if (this.isStale(version)) return;
 
@@ -255,6 +313,7 @@ export class GameEngine {
     for (let i = 0; i < steps; i++) {
       if (this.isStale(version)) return;
       const nextTileId = (player.tileId + direction + totalTiles) % totalTiles;
+      soundEffects.playHop(i);
       await this.scene.movePlayerSteps(player.id, 1, direction);
       if (this.isStale(version)) return;
 
@@ -263,6 +322,7 @@ export class GameEngine {
       // Only normal forward movement passing or landing on Start awards ¥2,000 salary
       if (awardStartSalary && direction === 1 && nextTileId === 0) {
         player.cash += START_SALARY;
+        soundEffects.playSalary();
         const msg = `${player.preset.name} 经过起点，领取旅费薪资 +¥${START_SALARY.toLocaleString('en-US')}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
@@ -302,6 +362,7 @@ export class GameEngine {
     // 3. Chance / Fate event card
     if (tile.type === 'chance' || tile.type === 'fate') {
       const card = drawEventCard(tile.type);
+      soundEffects.playEventCard();
       const deckLabel = tile.type === 'chance' ? '机会卡' : '命运卡';
       this.pushLog(`${player.preset.name} 抽取${deckLabel}「${card.title}」`, player.preset.color);
       this.emitState();
@@ -359,7 +420,7 @@ export class GameEngine {
           properties: this.properties,
           players: this.players,
           round: this.round,
-          maxRounds: this.maxRounds
+          maxRounds: this.maxRounds || 20
         });
         wantsBuy = aiRes.accept;
         aiQuip = aiRes.quip;
@@ -369,6 +430,7 @@ export class GameEngine {
         player.cash -= tile.price;
         prop.ownerId = player.id;
         prop.level = 0;
+        soundEffects.playBuy();
         this.scene.setTilePropertyVisual(tile.id, player.preset.color, 0, true);
         const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
         const msg = `${player.preset.name} 购入 ${tile.name}（-¥${tile.price.toLocaleString('en-US')}）${quipSuffix}`;
@@ -416,7 +478,7 @@ export class GameEngine {
             properties: this.properties,
             players: this.players,
             round: this.round,
-            maxRounds: this.maxRounds
+            maxRounds: this.maxRounds || 20
           });
           wantsUpgrade = aiRes.accept;
           aiQuip = aiRes.quip;
@@ -425,6 +487,7 @@ export class GameEngine {
         if (wantsUpgrade && player.cash >= tile.buildCost) {
           player.cash -= tile.buildCost;
           prop.level = nextLevel;
+          soundEffects.playUpgrade();
           this.scene.setTilePropertyVisual(tile.id, player.preset.color, nextLevel, true);
           const tierNames = ['', '1 级小屋', '2 级洋房', '3 级地标酒店'];
           const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
@@ -456,6 +519,7 @@ export class GameEngine {
 
     const toll = this.calculateToll(tile, prop, owner.id);
     if (toll > 0) {
+      soundEffects.playRent();
       const msg = `${player.preset.name} 停在 ${owner.preset.name} 的 ${tile.name}，需付过路费 ¥${toll.toLocaleString('en-US')}`;
       this.pushLog(msg, player.preset.color);
       this.callbacks.onToast(msg);
@@ -660,13 +724,15 @@ export class GameEngine {
       this.actedThisRound.clear();
       this.round += 1;
 
-      // Win condition 2: reached configured round limit
-      if (this.round > this.maxRounds) {
+      // Win condition 2: reached configured round limit (0 = unlimited elimination mode)
+      if (this.maxRounds > 0 && this.round > this.maxRounds) {
         this.round = this.maxRounds;
         this.finishGame();
         return;
       }
-      this.pushLog(`进入第 ${this.round} / ${this.maxRounds} 完整回合`);
+      const roundLabel =
+        this.maxRounds > 0 ? `第 ${this.round} / ${this.maxRounds} 完整回合` : `第 ${this.round} 完整回合`;
+      this.pushLog(`进入${roundLabel}`);
     }
 
     // Pick next surviving player clockwise
@@ -679,11 +745,14 @@ export class GameEngine {
       }
     }
 
+    this.persistProgress();
     void this.prepareTurnStart(version);
   }
 
   private finishGame(): void {
     this.phase = 'game_over';
+    clearGameRecord();
+    soundEffects.playVictory();
 
     const rawRankings: PlayerRankingEntry[] = this.players.map((player) => {
       const owned = Object.values(this.properties).filter((p) => p.ownerId === player.id);

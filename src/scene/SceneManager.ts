@@ -134,6 +134,52 @@ export class SceneManager {
     this.layoutTileOccupancy(0, true);
   }
 
+  /**
+   * Restores all 3D pieces (positions, facing, bankruptcy visibility) and 3D tile flags/buildings
+   * from a localStorage save record without animation flicker.
+   */
+  public restoreSavedVisuals(
+    players: Array<{ preset: CharacterPreset; tileId: number; bankrupt: boolean }>,
+    properties: Record<number, { ownerId: number | null; level: 0 | 1 | 2 | 3 }>
+  ): void {
+    this.resetPieces(players.map((p) => p.preset));
+
+    const touchedTiles = new Set<number>([0]);
+    for (const pState of players) {
+      const piece = this.pieces.find((p) => p.id === pState.preset.id);
+      if (!piece) continue;
+      piece.tileId = pState.tileId;
+      piece.group.visible = !pState.bankrupt;
+      const forward = this.board.getTileForwardDirection(pState.tileId);
+      piece.setFacingYaw(Math.atan2(forward.x, forward.z));
+      touchedTiles.add(pState.tileId);
+    }
+
+    for (const tileId of touchedTiles) {
+      this.layoutTileOccupancy(tileId, true);
+    }
+
+    for (const [tileIdStr, prop] of Object.entries(properties)) {
+      const tileId = Number(tileIdStr);
+      if (prop.ownerId === null) continue;
+      const owner = players.find((p) => p.preset.id === prop.ownerId);
+      if (owner && !owner.bankrupt) {
+        this.board.setTilePropertyVisual(tileId, owner.preset.color, prop.level, false);
+      }
+    }
+  }
+
+  /**
+   * Gently orbits the board in overview mode for Title Screen and Setup Card backgrounds.
+   */
+  public enterShowcasePreview(): void {
+    for (const p of this.pieces) {
+      p.setActiveTurn(false);
+    }
+    this.cameraDirector.transitionTo(this.getOverviewPose(), 3.6, false);
+    this.setAutoRotate(true);
+  }
+
   private layoutTileOccupancy(tileId: number, immediate = false): void {
     const occupants = this.pieces.filter((p) => p.tileId === tileId && p.group.visible);
     const count = occupants.length;
