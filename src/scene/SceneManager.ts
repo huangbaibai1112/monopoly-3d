@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { BOARD_TILES } from '../game/boardData';
-import { CHARACTER_PRESETS, type TileData } from '../game/types';
+import { CHARACTER_PRESETS, type CharacterPreset, type TileData } from '../game/types';
 import { BoardBuilder } from './BoardBuilder';
 import { CameraDirector, type CameraPose } from './CameraDirector';
+import { DiceController } from './DiceController';
 import { PlayerPiece } from './PlayerPiece';
 
 export interface SceneManagerOptions {
   container: HTMLElement;
   onTileSelect?: (tile: TileData | null) => void;
-  onPlayerStep?: (playerId: number, tileId: number) => void;
+  onPlayerStep?: (playerId: number, tileId: number, direction: 1 | -1) => void;
 }
 
 export class SceneManager {
@@ -19,15 +20,16 @@ export class SceneManager {
   public readonly controls: OrbitControls;
   public readonly board: BoardBuilder;
   public readonly cameraDirector: CameraDirector;
+  public readonly diceController: DiceController;
 
   private readonly container: HTMLElement;
   private readonly clock = new THREE.Clock();
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointer = new THREE.Vector2();
   private readonly onTileSelect?: (tile: TileData | null) => void;
-  private readonly onPlayerStep?: (playerId: number, tileId: number) => void;
+  private readonly onPlayerStep?: (playerId: number, tileId: number, direction: 1 | -1) => void;
 
-  private readonly pieces: PlayerPiece[] = [];
+  private pieces: PlayerPiece[] = [];
   private activePlayerId = 0;
   private followingPiece: PlayerPiece | null = null;
   private speedMultiplier: 1 | 2 = 1;
@@ -90,13 +92,16 @@ export class SceneManager {
     // 6. Four-point warm daylight studio lighting
     this.setupLighting();
 
-    // 7. 3D Monopoly board + Chinese sandbox centerpiece
+    // 7. 3D Monopoly board + Chinese sandbox centerpiece + 3D Dice
     const maxAnisotropy = this.renderer.capabilities.getMaxAnisotropy();
     this.board = new BoardBuilder(maxAnisotropy);
     this.scene.add(this.board.group);
 
-    // 8. Spawn 4 ceramic Q-version animal figurines on Start tile (2x2 anti-overlap layout)
-    this.initPlayerPieces();
+    this.diceController = new DiceController(maxAnisotropy);
+    this.scene.add(this.diceController.group);
+
+    // 8. Spawn initial 4 ceramic Q-version animal figurines
+    this.resetPieces(CHARACTER_PRESETS);
 
     // 9. Events
     window.addEventListener('resize', this.handleResize);
@@ -106,16 +111,19 @@ export class SceneManager {
 
     // Start render loop
     this.animate();
-
-    // Smooth initial camera glide into Player 0's turn view
-    this.setActivePlayer(0, true);
   }
 
-  private initPlayerPieces(): void {
+  public resetPieces(presets: CharacterPreset[]): void {
+    for (const old of this.pieces) {
+      this.scene.remove(old.group);
+    }
+    this.pieces = [];
+    this.board.resetAllPropertyVisuals();
+
     const startDir = this.board.getTileForwardDirection(0);
     const startYaw = Math.atan2(startDir.x, startDir.z) + 0.65;
 
-    for (const preset of CHARACTER_PRESETS) {
+    for (const preset of presets) {
       const piece = new PlayerPiece(preset);
       piece.tileId = 0;
       piece.setFacingYaw(startYaw);
@@ -127,7 +135,7 @@ export class SceneManager {
   }
 
   private layoutTileOccupancy(tileId: number, immediate = false): void {
-    const occupants = this.pieces.filter((p) => p.tileId === tileId);
+    const occupants = this.pieces.filter((p) => p.tileId === tileId && p.group.visible);
     const count = occupants.length;
     occupants.forEach((piece, index) => {
       const targetPos = this.board.getDynamicSlotPosition(tileId, index, count);
@@ -149,6 +157,15 @@ export class SceneManager {
     };
   }
 
+  private getDiceRollCameraPose(): CameraPose {
+    const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
+    const scale = aspect < 0.85 ? 1.25 : 1.0;
+    return {
+      position: new THREE.Vector3(4.2 * scale, 13.8 * scale, 13.2 * scale),
+      lookAt: new THREE.Vector3(1.1, 0.85, 2.5)
+    };
+  }
+
   private computeTurnCameraPose(tileId: number, focusPoint?: THREE.Vector3): CameraPose {
     const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
     const portraitScale = aspect < 0.85 ? 1.32 : 1.0;
@@ -157,7 +174,6 @@ export class SceneManager {
     const outward = this.board.getTileOutwardNormal(tileId);
     const forward = this.board.getTileForwardDirection(tileId);
 
-    // Frame active player in foreground, upcoming cities ahead, and China diorama in background
     const lookAt = tileCenter
       .clone()
       .multiplyScalar(0.66)
@@ -225,30 +241,47 @@ export class SceneManager {
   }
 
   public setActivePlayer(playerId: number, focusCamera = true): void {
-    const validId = ((playerId % this.pieces.length) + this.pieces.length) % this.pieces.length;
-    this.activePlayerId = validId;
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece) return;
+    this.activePlayerId = playerId;
 
     for (const p of this.pieces) {
-      p.setActiveTurn(p.id === validId);
+      p.setActiveTurn(p.id === playerId && p.group.visible);
     }
 
     if (focusCamera) {
-      this.setAutoRotate(false);
-      const activePiece = this.pieces[validId];
-      const pose = this.computeTurnCameraPose(activePiece.tileId, activePiece.getWorldPosition());
-      this.cameraDirector.transitionTo(pose, 4.8, false);
+      this.focusOnPlayer(playerId);
     }
   }
 
-  /**
-   * Moves a player figurine step-by-step with elastic hops, dynamic 2x2 slot rearrangement,
-   * and smooth turn-tracking camera follow.
-   */
-  public async movePlayerSteps(playerId: number, steps: number): Promise<number> {
-    if (this.moving || steps <= 0) return this.pieces[playerId]?.tileId ?? 0;
+  public focusOnPlayer(playerId: number): void {
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece || !piece.group.visible) return;
+    this.setAutoRotate(false);
+    const pose = this.computeTurnCameraPose(piece.tileId, piece.getWorldPosition());
+    this.cameraDirector.transitionTo(pose, 4.8, false);
+  }
 
-    const piece = this.pieces[playerId];
-    if (!piece) return 0;
+  /**
+   * Frames the central courtyard and throws two 3D carved ivory dice.
+   */
+  public async rollDice3D(d1: number, d2: number): Promise<void> {
+    this.setAutoRotate(false);
+    this.cameraDirector.transitionTo(this.getDiceRollCameraPose(), 5.5, false);
+    await this.diceController.roll(d1, d2);
+  }
+
+  /**
+   * Moves a player figurine step-by-step (forward = +1, backward = -1) with elastic hops,
+   * dynamic 2x2 slot rearrangement, and smooth turn-tracking camera follow.
+   */
+  public async movePlayerSteps(
+    playerId: number,
+    steps: number,
+    direction: 1 | -1 = 1
+  ): Promise<number> {
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece || steps <= 0) return piece?.tileId ?? 0;
 
     this.moving = true;
     this.setAutoRotate(false);
@@ -259,20 +292,15 @@ export class SceneManager {
     try {
       for (let i = 0; i < steps; i++) {
         const fromTileId = piece.tileId;
-        const nextTileId = (fromTileId + 1) % totalTiles;
+        const nextTileId = (fromTileId + direction + totalTiles) % totalTiles;
 
-        // Update logical tile ownership before computing new anti-overlap slots
         piece.tileId = nextTileId;
-
-        // Rearrange remaining occupants on the tile we just left
         this.layoutTileOccupancy(fromTileId, false);
 
-        // Compute destination slot accounting for existing occupants on nextTileId
-        const destOccupants = this.pieces.filter((p) => p.tileId === nextTileId);
+        const destOccupants = this.pieces.filter((p) => p.tileId === nextTileId && p.group.visible);
         const destIdx = destOccupants.indexOf(piece);
         const destPos = this.board.getDynamicSlotPosition(nextTileId, destIdx, destOccupants.length);
 
-        // Smoothly glide other occupants on destination tile aside to avoid clipping
         destOccupants.forEach((other, idx) => {
           if (other !== piece) {
             const otherPos = this.board.getDynamicSlotPosition(nextTileId, idx, destOccupants.length);
@@ -280,19 +308,17 @@ export class SceneManager {
           }
         });
 
-        await piece.hopTo(destPos, 0.38);
-        this.onPlayerStep?.(playerId, nextTileId);
+        await piece.hopTo(destPos, 0.34);
+        this.onPlayerStep?.(playerId, nextTileId, direction);
       }
 
-      // Face forward direction along the final tile once settled
       const forwardDir = this.board.getTileForwardDirection(piece.tileId);
       piece.setFacingYaw(Math.atan2(forwardDir.x, forwardDir.z));
       this.layoutTileOccupancy(piece.tileId, false);
 
-      // Final gentle framing on the landing tile
       const finalPose = this.computeTurnCameraPose(piece.tileId, piece.getWorldPosition());
       this.cameraDirector.stopFollow();
-      this.cameraDirector.transitionTo(finalPose, 4.6, false);
+      this.cameraDirector.transitionTo(finalPose, 4.8, false);
 
       return piece.tileId;
     } finally {
@@ -300,6 +326,66 @@ export class SceneManager {
       this.cameraDirector.stopFollow();
       this.moving = false;
     }
+  }
+
+  /**
+   * High-arc direct teleport (used by Chance/Fate cards; does not trigger start salary).
+   */
+  public async teleportPlayer(playerId: number, targetTileId: number): Promise<void> {
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece) return;
+
+    this.moving = true;
+    this.setAutoRotate(false);
+    this.followingPiece = piece;
+
+    try {
+      const fromTileId = piece.tileId;
+      piece.tileId = targetTileId;
+      this.layoutTileOccupancy(fromTileId, false);
+
+      const destOccupants = this.pieces.filter((p) => p.tileId === targetTileId && p.group.visible);
+      const destIdx = destOccupants.indexOf(piece);
+      const destPos = this.board.getDynamicSlotPosition(targetTileId, destIdx, destOccupants.length);
+
+      destOccupants.forEach((other, idx) => {
+        if (other !== piece) {
+          const otherPos = this.board.getDynamicSlotPosition(targetTileId, idx, destOccupants.length);
+          other.setSlotTarget(otherPos, false);
+        }
+      });
+
+      await piece.hopTo(destPos, 0.65);
+
+      const forwardDir = this.board.getTileForwardDirection(targetTileId);
+      piece.setFacingYaw(Math.atan2(forwardDir.x, forwardDir.z));
+      this.layoutTileOccupancy(targetTileId, false);
+
+      const finalPose = this.computeTurnCameraPose(targetTileId, piece.getWorldPosition());
+      this.cameraDirector.stopFollow();
+      this.cameraDirector.transitionTo(finalPose, 4.6, false);
+    } finally {
+      this.followingPiece = null;
+      this.cameraDirector.stopFollow();
+      this.moving = false;
+    }
+  }
+
+  public setTilePropertyVisual(
+    tileId: number,
+    ownerColorHex: string | null,
+    level: 0 | 1 | 2 | 3,
+    animate = true
+  ): void {
+    this.board.setTilePropertyVisual(tileId, ownerColorHex, level, animate);
+  }
+
+  public setPlayerBankruptVisual(playerId: number, bankrupt: boolean): void {
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece) return;
+    piece.group.visible = !bankrupt;
+    piece.setActiveTurn(false);
+    this.layoutTileOccupancy(piece.tileId, false);
   }
 
   public setAutoRotate(enabled: boolean): void {
@@ -314,13 +400,10 @@ export class SceneManager {
     return this.autoRotateEnabled;
   }
 
-  /**
-   * "视角复位" button: smoothly orbits back to the active player's turn perspective.
-   */
   public resetCamera(): void {
     this.setAutoRotate(false);
-    const activePiece = this.pieces[this.activePlayerId];
-    if (activePiece) {
+    const activePiece = this.pieces.find((p) => p.id === this.activePlayerId);
+    if (activePiece && activePiece.group.visible) {
       const pose = this.computeTurnCameraPose(activePiece.tileId, activePiece.getWorldPosition());
       this.cameraDirector.transitionTo(pose, 5.4, false);
     } else {
@@ -402,12 +485,13 @@ export class SceneManager {
         this.followingPiece.tileId,
         this.followingPiece.getWorldPosition()
       );
-      this.cameraDirector.transitionTo(pose, 4.2 * this.speedMultiplier, true);
+      this.cameraDirector.transitionTo(pose, 4.4 * this.speedMultiplier, true);
     }
 
+    this.diceController.update(delta, this.speedMultiplier);
     this.cameraDirector.update(delta);
     this.controls.update();
-    this.board.update(delta, elapsed);
+    this.board.update(delta, elapsed, this.speedMultiplier);
     this.renderer.render(this.scene, this.camera);
   };
 

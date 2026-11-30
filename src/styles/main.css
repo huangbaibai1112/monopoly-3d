@@ -1,6 +1,6 @@
 :root {
   --bg-cream: #f7f2ea;
-  --card-surface: rgba(252, 249, 243, 0.92);
+  --card-surface: rgba(252, 249, 243, 0.93);
   --card-border: rgba(196, 168, 124, 0.38);
   --gold-accent: #c5a167;
   --text-primary: #2f251e;
@@ -8,7 +8,7 @@
   --walnut-primary: #7c5c40;
   --walnut-hover: #674b33;
   --soft-pill: rgba(235, 224, 206, 0.56);
-  --shadow-soft: 0 14px 36px rgba(92, 70, 46, 0.1), 0 2px 8px rgba(92, 70, 46, 0.05);
+  --shadow-soft: 0 14px 36px rgba(92, 70, 46, 0.11), 0 2px 8px rgba(92, 70, 46, 0.05);
 }
 
 *,
@@ -80,7 +80,8 @@ body {
 .hud-brand-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 9px;
 }
 
 .hud-brand-dot {
@@ -100,15 +101,26 @@ body {
   color: var(--text-primary);
 }
 
-.hud-stage-tag {
+.hud-stage-tag,
+.hud-dice-tag {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
   color: #846944;
   border: 1px solid rgba(197, 161, 103, 0.45);
-  background: rgba(251, 246, 236, 0.85);
+  background: rgba(251, 246, 236, 0.9);
   padding: 2px 8px;
   border-radius: 4px;
+}
+
+.hud-dice-tag {
+  background: #f5e6cf;
+  color: #6b4929;
+}
+
+.hud-dice-tag.is-hidden {
+  display: none;
 }
 
 .hud-subtitle {
@@ -127,14 +139,16 @@ body {
   padding: 9px 18px;
   border-radius: 999px;
   background: rgba(255, 252, 246, 0.96);
-  border: 1px solid rgba(197, 161, 103, 0.55);
+  border: 1px solid rgba(197, 161, 103, 0.58);
   box-shadow: var(--shadow-soft);
   color: var(--text-primary);
   font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
+  letter-spacing: 0.02em;
+  max-width: min(520px, calc(100vw - 40px));
+  text-align: center;
   pointer-events: none;
+  z-index: 20;
   transition:
     opacity 0.24s ease,
     transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -145,12 +159,19 @@ body {
   transform: translate(-50%, -8px);
 }
 
-/* Right-side 4-animal player roster */
-.player-roster {
+/* Right-side Sidebar: Player Assets + Collapsible Logs */
+.hud-sidebar {
   position: absolute;
   top: 18px;
   right: 18px;
-  width: 238px;
+  width: 266px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.player-roster {
   padding: 12px;
 }
 
@@ -187,7 +208,7 @@ body {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   padding: 8px 10px;
   border-radius: 9px;
   border: 1px solid transparent;
@@ -202,7 +223,7 @@ body {
 }
 
 .roster-item:hover {
-  background: rgba(244, 236, 223, 0.85);
+  background: rgba(244, 236, 223, 0.86);
   transform: translateX(-2px);
 }
 
@@ -212,9 +233,14 @@ body {
   box-shadow: 0 4px 14px rgba(173, 134, 72, 0.16);
 }
 
+.roster-item.is-bankrupt {
+  opacity: 0.55;
+  filter: grayscale(0.45);
+}
+
 .roster-swatch {
-  width: 12px;
-  height: 12px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   flex-shrink: 0;
   box-shadow: 0 0 0 2px rgba(255, 253, 248, 0.9);
@@ -228,6 +254,12 @@ body {
   min-width: 0;
 }
 
+.roster-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .roster-name {
   font-size: 13px;
   font-weight: 700;
@@ -237,8 +269,30 @@ body {
   text-overflow: ellipsis;
 }
 
-.roster-loc {
+.roster-role-chip {
+  font-size: 10px;
+  font-weight: 600;
+  color: #846a4d;
+  background: rgba(226, 212, 190, 0.55);
+  padding: 1px 5px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.roster-meta-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
   font-size: 11px;
+}
+
+.roster-cash {
+  color: #5d432b;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.roster-loc {
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
@@ -259,6 +313,81 @@ body {
 .roster-item.is-active .roster-turn-pill {
   background: var(--walnut-primary);
   color: #fbf7f0;
+}
+
+.roster-turn-pill.is-rest {
+  background: #f0dfd5;
+  color: #9e5c45;
+}
+
+.roster-turn-pill.is-bankrupt {
+  background: #e2dad3;
+  color: #7d6d63;
+}
+
+/* Collapsible Recent Log Panel */
+.log-panel {
+  overflow: hidden;
+}
+
+.log-toggle-btn {
+  appearance: none;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 9px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.log-caret {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.log-list {
+  max-height: 170px;
+  overflow-y: auto;
+  padding: 0 12px 10px;
+  border-top: 1px solid rgba(197, 161, 103, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.log-list.is-collapsed {
+  display: none;
+}
+
+.log-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  padding-top: 4px;
+}
+
+.log-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.log-round {
+  font-weight: 700;
+  color: #8d7253;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Bottom-right action controls */
@@ -287,6 +416,7 @@ body {
   box-shadow: var(--shadow-soft);
   backdrop-filter: blur(12px);
   cursor: pointer;
+  white-space: nowrap;
   transition:
     transform 0.16s ease,
     background-color 0.16s ease,
@@ -305,7 +435,7 @@ body {
 }
 
 .hud-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.58;
   cursor: not-allowed;
 }
 
@@ -319,7 +449,7 @@ body {
   background: var(--walnut-primary);
   border-color: var(--walnut-primary);
   color: #fbf7f0;
-  padding: 10px 20px;
+  padding: 10px 22px;
 }
 
 .hud-btn-primary:hover:not(:disabled) {
@@ -327,12 +457,12 @@ body {
   border-color: var(--walnut-hover);
 }
 
-/* Tile inspector card positioned cleanly on bottom-left so it never overlaps roster */
+/* Tile inspector card */
 .tile-inspector {
   position: absolute;
   left: 18px;
   bottom: 18px;
-  width: 286px;
+  width: 288px;
   max-width: calc(100vw - 36px);
   overflow: hidden;
   transition:
@@ -374,10 +504,6 @@ body {
   justify-content: center;
 }
 
-.tile-close-btn:hover {
-  background: rgba(255, 253, 249, 0.38);
-}
-
 .tile-inspector-body {
   padding: 14px 16px 16px;
 }
@@ -395,6 +521,20 @@ body {
   font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.06em;
+  color: var(--text-primary);
+}
+
+.tile-owner-bar {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: rgba(244, 236, 223, 0.65);
+  border-left: 3px solid var(--gold-accent);
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-primary);
 }
 
@@ -419,7 +559,7 @@ body {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 10px;
 }
 
 .tile-meta-item {
@@ -446,24 +586,171 @@ body {
 
 .tile-tolls {
   margin-top: 10px;
-  padding-top: 9px;
+  padding-top: 8px;
   border-top: 1px solid rgba(197, 161, 103, 0.25);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .tile-toll-row {
   display: flex;
   justify-content: space-between;
   font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 5px;
   color: var(--text-secondary);
+}
+
+.tile-toll-row.is-current-level {
+  background: rgba(197, 161, 103, 0.2);
+  color: var(--text-primary);
+  font-weight: 700;
 }
 
 .tile-toll-row strong {
   color: var(--text-primary);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+}
+
+/* Boutique Decision, Event Card, and Game Over Modals */
+.hud-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(74, 58, 42, 0.2);
+  backdrop-filter: blur(3px);
+  pointer-events: auto;
+  z-index: 30;
+  transition: opacity 0.22s ease;
+}
+
+.hud-modal-backdrop.is-hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.modal-card {
+  width: 368px;
+  max-width: 100%;
+  overflow: hidden;
+  animation: modal-pop 0.26s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 16px;
+  color: #fffdf9;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  border-bottom: 2px solid var(--gold-accent);
+}
+
+.modal-body {
+  padding: 18px 20px 20px;
+}
+
+.modal-title {
+  margin: 0;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.modal-desc {
+  margin: 10px 0 0;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.modal-highlight {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--soft-pill);
+  border: 1px solid rgba(197, 161, 103, 0.28);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5e442c;
+}
+
+.modal-actions {
+  margin-top: 18px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ranking-list {
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ranking-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(244, 236, 223, 0.55);
+  border: 1px solid transparent;
+}
+
+.ranking-row.is-champion {
+  background: #fffdf8;
+  border-color: var(--gold-accent);
+}
+
+.ranking-num {
+  font-size: 14px;
+  font-weight: 800;
+  width: 24px;
+  color: #846944;
+  font-variant-numeric: tabular-nums;
+}
+
+.ranking-name {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ranking-name small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.ranking-total {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #5e442c;
 }
 
 /* Mobile portrait locked 100dvh layout */
@@ -488,13 +775,21 @@ body {
     padding: 7px 14px;
   }
 
-  .player-roster {
+  .hud-sidebar {
     top: auto;
     right: 10px;
     left: 10px;
-    bottom: 66px;
+    bottom: 64px;
     width: auto;
-    padding: 8px;
+    gap: 6px;
+  }
+
+  .log-panel {
+    display: none;
+  }
+
+  .player-roster {
+    padding: 7px;
   }
 
   .roster-header {
@@ -504,26 +799,28 @@ body {
   .roster-list {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 6px;
+    gap: 5px;
   }
 
   .roster-item {
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
-    padding: 6px 7px;
+    gap: 3px;
+    padding: 6px 6px;
+  }
+
+  .roster-role-chip,
+  .roster-loc,
+  .roster-turn-pill {
+    display: none;
   }
 
   .roster-name {
     font-size: 11px;
   }
 
-  .roster-loc {
-    font-size: 10px;
-  }
-
-  .roster-turn-pill {
-    display: none;
+  .roster-cash {
+    font-size: 11px;
   }
 
   .hud-controls {
@@ -539,15 +836,14 @@ body {
     font-size: 11.5px;
     flex: 1;
     text-align: center;
-    white-space: nowrap;
   }
 
   .hud-btn-compact {
-    flex: 0.65;
+    flex: 0.6;
   }
 
   .hud-btn-primary {
-    flex: 1.45;
+    flex: 1.5;
     padding: 9px 10px;
   }
 

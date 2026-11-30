@@ -9,6 +9,7 @@ import {
   createLinenTableTexture,
   createWoodTextures
 } from './ProceduralMaterials';
+import { PropertyVisuals } from './PropertyVisuals';
 import { createTileTexture } from './TileTextureFactory';
 
 export const BOARD_METRICS = {
@@ -44,6 +45,7 @@ const SELECTED_BORDER_COLOR = 0xc97b4b;
 export class BoardBuilder {
   public readonly group = new THREE.Group();
   public readonly diorama: CenterDiorama;
+  public readonly propertyVisuals = new PropertyVisuals();
   private readonly tiles = new Map<number, TileMeshRecord>();
   private readonly interactiveMeshes: THREE.Object3D[] = [];
   private selectedTileId: number | null = null;
@@ -419,6 +421,14 @@ export class BoardBuilder {
       cardMesh.userData = { tileId: tile.id };
       tileGroup.add(cardMesh);
 
+      // 3. Anchor along the inner color band for ownership flags & Level 1-3 buildings
+      if (tile.type === 'city' || tile.type === 'hub') {
+        const propAnchor = new THREE.Group();
+        propAnchor.position.set(0, 0.14 + cardH - 0.015, -tf.depth * 0.34);
+        tileGroup.add(propAnchor);
+        this.propertyVisuals.registerTileAnchor(tile.id, propAnchor);
+      }
+
       this.group.add(tileGroup);
       this.interactiveMeshes.push(cardMesh, plinth);
 
@@ -523,6 +533,24 @@ export class BoardBuilder {
     this.refreshTileBorderColor(rec);
   }
 
+  public setTilePropertyVisual(
+    tileId: number,
+    ownerColorHex: string | null,
+    level: 0 | 1 | 2 | 3,
+    animate = true
+  ): void {
+    this.setTileOwnerVisual(tileId, ownerColorHex);
+    this.propertyVisuals.setPropertyVisual(tileId, ownerColorHex, level, animate);
+  }
+
+  public resetAllPropertyVisuals(): void {
+    for (const rec of this.tiles.values()) {
+      rec.ownerColor = null;
+      this.refreshTileBorderColor(rec);
+      this.propertyVisuals.setPropertyVisual(rec.data.id, null, 0, false);
+    }
+  }
+
   public setSelectedTile(tileId: number | null): void {
     const prevId = this.selectedTileId;
     this.selectedTileId = tileId;
@@ -564,8 +592,9 @@ export class BoardBuilder {
     }
   }
 
-  public update(deltaTime: number, elapsedTime: number): void {
+  public update(deltaTime: number, elapsedTime: number, timeScale = 1): void {
     this.diorama.update(elapsedTime);
+    this.propertyVisuals.update(deltaTime, timeScale);
 
     const lerpFactor = Math.min(1, deltaTime * 13);
     for (const rec of this.tiles.values()) {
