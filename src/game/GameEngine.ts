@@ -24,6 +24,7 @@ const HUB_TOLLS = [0, 300, 600, 1200, 2400] as const;
 export interface GameEngineCallbacks {
   onStateChange: (snapshot: GameSnapshot) => void;
   onToast: (message: string) => void;
+  onCashDelta?: (playerId: number, text: string, tone: 'gain' | 'loss' | 'neutral') => void;
   onRequestDecision: (decision: PendingDecision) => Promise<boolean>;
   onShowEventCard: (card: EventCard, player: PlayerState, autoCloseMs: number | null) => Promise<void>;
 }
@@ -321,6 +322,7 @@ export class GameEngine {
       if (awardStartSalary && direction === 1 && nextTileId === 0) {
         player.cash += START_SALARY;
         soundEffects.playSalary();
+        this.callbacks.onCashDelta?.(player.id, `+¥${START_SALARY.toLocaleString('en-US')}`, 'gain');
         const msg = `${player.preset.name} 经过起点，领取旅费薪资 +¥${START_SALARY.toLocaleString('en-US')}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
@@ -350,6 +352,7 @@ export class GameEngine {
     // 2. Rest / Jail tile (pause 2 turns; toll-free during rest)
     if (tile.type === 'rest') {
       player.restTurns = 2;
+      this.callbacks.onCashDelta?.(player.id, '休整 2 回合', 'neutral');
       const msg = `${player.preset.name} 抵达休息驿站，休整 2 回合（期间名下房产免收过路费）`;
       this.pushLog(msg, player.preset.color);
       this.callbacks.onToast(msg);
@@ -430,6 +433,7 @@ export class GameEngine {
         prop.level = 0;
         soundEffects.playBuy();
         this.scene.setTilePropertyVisual(tile.id, player.preset.color, 0, true);
+        this.callbacks.onCashDelta?.(player.id, `-¥${tile.price.toLocaleString('en-US')}`, 'loss');
         const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
         const msg = `${player.preset.name} 购入 ${tile.name}（-¥${tile.price.toLocaleString('en-US')}）${quipSuffix}`;
         this.pushLog(msg, player.preset.color);
@@ -487,6 +491,7 @@ export class GameEngine {
           prop.level = nextLevel;
           soundEffects.playUpgrade();
           this.scene.setTilePropertyVisual(tile.id, player.preset.color, nextLevel, true);
+          this.callbacks.onCashDelta?.(player.id, `-¥${tile.buildCost.toLocaleString('en-US')}`, 'loss');
           const tierNames = ['', '1 级小屋', '2 级洋房', '3 级地标酒店'];
           const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
           const msg = `${player.preset.name} 在 ${tile.name} 建起${tierNames[nextLevel]}（-¥${tile.buildCost.toLocaleString('en-US')}）${quipSuffix}`;
@@ -509,6 +514,7 @@ export class GameEngine {
     if (!owner || owner.bankrupt) return;
 
     if (owner.restTurns > 0) {
+      this.callbacks.onCashDelta?.(player.id, '休整免租', 'neutral');
       const msg = `${owner.preset.name} 正在休息驿站休整，${player.preset.name} 途经 ${tile.name} 免收过路费！`;
       this.pushLog(msg, owner.preset.color);
       this.callbacks.onToast(msg);
@@ -550,6 +556,7 @@ export class GameEngine {
     if (eff.kind === 'cash') {
       if (eff.amount >= 0) {
         player.cash += eff.amount;
+        this.callbacks.onCashDelta?.(player.id, `+¥${eff.amount.toLocaleString('en-US')}`, 'gain');
         const msg = `${player.preset.name} 因「${card.title}」获得 +¥${eff.amount.toLocaleString('en-US')}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
@@ -566,6 +573,7 @@ export class GameEngine {
 
     if (eff.kind === 'rest') {
       player.restTurns += eff.turns;
+      this.callbacks.onCashDelta?.(player.id, `休整 ${eff.turns} 回合`, 'neutral');
       const msg = `${player.preset.name} 触发「${card.title}」，休整 ${eff.turns} 回合`;
       this.pushLog(msg, player.preset.color);
       this.callbacks.onToast(msg);
@@ -578,6 +586,7 @@ export class GameEngine {
       const bonus = count * eff.amountPerProperty;
       if (bonus > 0) {
         player.cash += bonus;
+        this.callbacks.onCashDelta?.(player.id, `分红 +¥${bonus.toLocaleString('en-US')}`, 'gain');
         const msg = `${player.preset.name} 名下 ${count} 处地产分红 +¥${bonus.toLocaleString('en-US')}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
@@ -595,9 +604,12 @@ export class GameEngine {
       for (const other of this.players) {
         if (other.id !== player.id && !other.bankrupt) {
           const beforeCash = player.cash;
-          this.chargePlayer(other, eff.amountEach, player);
+          this.chargePlayer(other, eff.amountEach, player, true);
           totalReceived += player.cash - beforeCash;
         }
+      }
+      if (totalReceived > 0) {
+        this.callbacks.onCashDelta?.(player.id, `+¥${totalReceived.toLocaleString('en-US')}`, 'gain');
       }
       const msg = `${player.preset.name} 收到旅伴红包共 +¥${totalReceived.toLocaleString('en-US')}`;
       this.pushLog(msg, player.preset.color);
@@ -644,7 +656,12 @@ export class GameEngine {
    * Charges payer; automatically liquidates cheapest properties at 70% original total value if short.
    * Declares bankruptcy and returns remaining assets to bank if still unable to pay.
    */
-  private chargePlayer(payer: PlayerState, amount: number, creditor: PlayerState | null): void {
+  private chargePlayer(
+    payer: PlayerState,
+    amount: number,
+    creditor: PlayerState | null,
+    suppressCreditorDelta = false
+  ): void {
     while (payer.cash < amount) {
       const owned = Object.values(this.properties)
         .filter((p) => p.ownerId === payer.id)
@@ -664,6 +681,7 @@ export class GameEngine {
       cheapest.prop.level = 0;
       this.scene.setTilePropertyVisual(cheapest.tile.id, null, 0, false);
 
+      this.callbacks.onCashDelta?.(payer.id, `七折抵债 +¥${proceeds.toLocaleString('en-US')}`, 'neutral');
       const saleMsg = `${payer.preset.name} 现金不足，按七折变卖 ${cheapest.tile.name} 抵债 +¥${proceeds.toLocaleString('en-US')}`;
       this.pushLog(saleMsg, payer.preset.color);
       this.callbacks.onToast(saleMsg);
@@ -671,8 +689,12 @@ export class GameEngine {
 
     if (payer.cash >= amount) {
       payer.cash -= amount;
+      this.callbacks.onCashDelta?.(payer.id, `-¥${amount.toLocaleString('en-US')}`, 'loss');
       if (creditor && !creditor.bankrupt) {
         creditor.cash += amount;
+        if (!suppressCreditorDelta) {
+          this.callbacks.onCashDelta?.(creditor.id, `+¥${amount.toLocaleString('en-US')}`, 'gain');
+        }
       }
       return;
     }
@@ -680,6 +702,9 @@ export class GameEngine {
     // Bankruptcy: transfer any remaining cash to creditor and forfeit all remaining properties
     if (creditor && !creditor.bankrupt && payer.cash > 0) {
       creditor.cash += payer.cash;
+      if (!suppressCreditorDelta) {
+        this.callbacks.onCashDelta?.(creditor.id, `+¥${payer.cash.toLocaleString('en-US')}`, 'gain');
+      }
     }
     payer.cash = 0;
     payer.bankrupt = true;
@@ -693,6 +718,7 @@ export class GameEngine {
       }
     }
     this.scene.setPlayerBankruptVisual(payer.id, true);
+    this.callbacks.onCashDelta?.(payer.id, '宣告破产', 'loss');
 
     const bankruptMsg = `${payer.preset.name} 资金耗尽宣告破产，退出本局比赛！`;
     this.pushLog(bankruptMsg, payer.preset.color);

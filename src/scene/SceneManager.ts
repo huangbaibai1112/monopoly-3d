@@ -45,10 +45,10 @@ export class SceneManager {
     this.onTileSelect = options.onTileSelect;
     this.onPlayerStep = options.onPlayerStep;
 
-    // 1. Cream tabletop scene
+    // 1. Warm oat-sandstone gallery tabletop scene
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0xf7f2ea);
-    this.scene.fog = new THREE.Fog(0xf7f2ea, 46, 92);
+    this.scene.background = new THREE.Color(0xeee5d7);
+    this.scene.fog = new THREE.Fog(0xeee5d7, 46, 92);
 
     // 2. Renderer with soft shadows and filmic warm tones
     const width = Math.max(1, this.container.clientWidth);
@@ -432,6 +432,26 @@ export class SceneManager {
     piece.group.visible = !bankrupt;
     piece.setActiveTurn(false);
     this.layoutTileOccupancy(piece.tileId, false);
+  }
+
+  /**
+   * Projects a player figurine's head position into viewport pixel coordinates
+   * so floating +¥ / -¥ feedback tags rise right above the animal on the 3D board.
+   */
+  public projectPlayerScreenPos(playerId: number): { x: number; y: number } | null {
+    const piece = this.pieces.find((p) => p.id === playerId);
+    if (!piece || !piece.group.visible) return null;
+    const worldPos = piece.getWorldPosition();
+    worldPos.y += 1.28;
+    worldPos.project(this.camera);
+    if (worldPos.z > 1) return null;
+
+    const width = this.container.clientWidth;
+    const height = this.container.clientHeight;
+    return {
+      x: (worldPos.x * 0.5 + 0.5) * width,
+      y: (-worldPos.y * 0.5 + 0.5) * height
+    };
   }
 
   public setAutoRotate(enabled: boolean): void {

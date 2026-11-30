@@ -133,7 +133,9 @@ export class DiceController {
 
   private activeRoll: ActiveRoll | null = null;
   private readonly dieSize = 1.04;
-  private readonly restY = 1.08;
+  /** Exact flush rest height atop the glazed celadon sea surface (y = 0.532) */
+  private readonly restY = 1.052;
+  private readonly shadowY = 0.538;
 
   constructor(maxAnisotropy = 8) {
     this.group.name = 'DiceController';
@@ -159,12 +161,12 @@ export class DiceController {
     this.shadowMat = new THREE.MeshBasicMaterial({
       color: 0x3f3024,
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.28,
       depthWrite: false
     });
-    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.72, 28), this.shadowMat);
+    this.shadow = new THREE.Mesh(new THREE.CircleGeometry(0.74, 28), this.shadowMat);
     this.shadow.rotation.x = -Math.PI / 2;
-    this.shadow.position.y = this.restY - this.dieSize / 2 + 0.01;
+    this.shadow.position.y = this.shadowY;
     this.group.add(this.shadow);
   }
 
@@ -190,7 +192,7 @@ export class DiceController {
 
       this.mesh.position.copy(this.startPos);
       this.mesh.scale.setScalar(1);
-      this.shadow.position.set(this.startPos.x, this.restY - this.dieSize / 2 + 0.01, this.startPos.z);
+      this.shadow.position.set(this.startPos.x, this.shadowY, this.startPos.z);
       this.shadow.scale.setScalar(0.5);
       this.shadowMat.opacity = 0.08;
 
@@ -252,7 +254,7 @@ export class DiceController {
         this.mesh.quaternion.slerp(this.finalQuat, Math.min(1, smoothT * 0.45 + 0.18));
       }
 
-      this.shadow.position.set(x, this.restY - this.dieSize / 2 + 0.01, z);
+      this.shadow.position.set(x, this.shadowY, z);
       const airRatio = Math.min(1, lift / 4.2);
       this.shadow.scale.setScalar(1.0 - airRatio * 0.45);
       this.shadowMat.opacity = 0.28 * (1 - airRatio * 0.65);

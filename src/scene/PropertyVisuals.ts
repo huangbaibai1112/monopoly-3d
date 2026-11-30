@@ -24,6 +24,7 @@ export class PropertyVisuals {
   private readonly holders = new Map<number, THREE.Group>();
   private readonly popAnimations: PopAnimation[] = [];
   private readonly bursts: BurstEffect[] = [];
+  private readonly hotelCrowns = new Map<number, THREE.Mesh>();
 
   /**
    * Registers an anchor group positioned atop a tile's inner color-band edge.
@@ -45,6 +46,7 @@ export class PropertyVisuals {
     const holder = this.holders.get(tileId);
     if (!holder) return;
 
+    this.hotelCrowns.delete(tileId);
     // Clear previous meshes cleanly
     while (holder.children.length > 0) {
       holder.remove(holder.children[0]);
@@ -82,7 +84,7 @@ export class PropertyVisuals {
       villa.position.set(0.14, 0, 0);
       structure.add(villa);
     } else if (level === 3) {
-      const hotel = this.buildLandmarkHotel(wallMat, roofMat, timberMat);
+      const hotel = this.buildLandmarkHotel(wallMat, roofMat, timberMat, tileId);
       hotel.position.set(0.14, 0, 0);
       structure.add(hotel);
     }
@@ -224,7 +226,8 @@ export class PropertyVisuals {
   private buildLandmarkHotel(
     wallMat: THREE.MeshStandardMaterial,
     roofMat: THREE.MeshStandardMaterial,
-    timberMat: THREE.MeshStandardMaterial
+    timberMat: THREE.MeshStandardMaterial,
+    tileId: number
   ): THREE.Group {
     const g = new THREE.Group();
 
@@ -263,10 +266,16 @@ export class PropertyVisuals {
     portal.position.set(0, 0.17, 0.165);
     g.add(portal);
 
-    // Tall brushed-brass hotel crown finial
+    // Tall brushed-brass hotel crown finial + gently spinning golden emblem
     const finial = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.16, 10), this.brassMat);
     finial.position.y = 1.04;
     g.add(finial);
+
+    const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.085, 0), this.brassMat);
+    crown.position.y = 1.24;
+    crown.scale.set(0.85, 1.15, 0.85);
+    g.add(crown);
+    this.hotelCrowns.set(tileId, crown);
 
     return g;
   }
@@ -308,6 +317,12 @@ export class PropertyVisuals {
 
   public update(deltaTime: number, timeScale = 1): void {
     const dt = deltaTime * timeScale;
+
+    // Gentle spin and bob for Level 3 Landmark Hotel golden crowns
+    for (const [tileId, crown] of this.hotelCrowns.entries()) {
+      crown.rotation.y += deltaTime * 1.45;
+      crown.position.y = 1.24 + Math.sin(performance.now() * 0.0024 + tileId) * 0.035;
+    }
 
     // Update spring-overshoot pop-up animations
     for (let i = this.popAnimations.length - 1; i >= 0; i--) {

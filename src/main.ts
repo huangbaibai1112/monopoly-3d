@@ -59,6 +59,12 @@ hud = new GameHud(hudRoot, {
 engine = new GameEngine(sceneManager, {
   onStateChange: (snapshot) => hud?.updateState(snapshot),
   onToast: (message) => hud?.showToast(message),
+  onCashDelta: (playerId, text, tone) => {
+    const pos = sceneManager.projectPlayerScreenPos(playerId);
+    if (pos) {
+      hud?.showFloatingDelta(pos.x, pos.y, text, tone);
+    }
+  },
   onRequestDecision: (decision) => {
     if (!hud) return Promise.resolve(false);
     return hud.showDecisionModal(decision);

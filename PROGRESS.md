@@ -27,6 +27,10 @@
 - [x] 实现 `localStorage` 自动存档、主动结束清空记录、Web Audio 轻量音效与静音开关
 
 ## 最近变更记录
+- **全项目高价值打磨（质感、辨识度与交互体验升级）**：
+  - 色彩与层次重构：重新调校 `src/game/boardData.ts` 八大区域传统矿物马卡龙色板（消除邻近蓝/绿色混淆），并将 `ProceduralMaterials.ts` / `BoardBuilder.ts` / `SceneManager.ts` / `main.css` 升级为暖燕麦亚麻桌面（`#EAE0D1`）+ 蜂蜜胡桃木倒角棋盘框（`#CCA77C`）+ 暖象牙瓷格面，显著提升展陈级主体与背景分离度。
+  - 3D 细节精度升级：校准 `DiceController.ts` 单骰贴地高度（`restY = 1.052` / `shadowY = 0.538`）使其严丝合缝坐落于青釉水盘；为 `PropertyVisuals.ts` 3 级地标酒店新增缓缓旋转悬浮的镀金钻石冠标识，高额过路费地标一目了然。
+  - 玩法反馈与操作打磨：新增 3D 屏幕投影头顶悬浮 `+¥ / -¥` 飘字反馈（`SceneManager.projectPlayerScreenPos` + `GameEngine.onCashDelta` + `GameHud.showFloatingDelta`）、购地/升级弹窗实时余额变化预览（`余额 ¥X → ¥Y`）、桌面快捷键（`Space`/`Enter` 掷骰与确认、`Esc` 取消/关闭卡片）与主动退出时异步弹窗 Promise 干净收敛；同步完善 `README.md` 项目文档与 `.glb` 模型替换指南。
 - **单颗 3D 骰子节奏优化**：根据 32 格棋盘尺寸将双骰调整为单颗大号象牙瓷 3D 骰子（1~6 点），提升单圈踩中城市与自建升级频率，同步兼容旧存档格式并更新 HUD 点数徽章。
 - **阶段 4 完成（完整版交付）**：
   - 封面介绍页与开局配置卡片：新增 `src/ui/OverlayScreens.ts`，进入页面展示缓慢旋转的 3D 沙盘棋盘背景与奶油黄铜封面卡片（含“开始游戏”与检测到本地存档时自动显示的“继续上次对局”按钮）；支持 1~4 人数、人类/AI 操控切换、动物棋子防重选、10/20/30 回合或淘汰制配置。

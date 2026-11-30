@@ -77,11 +77,11 @@ export class BoardBuilder {
     table.receiveShadow = true;
     this.group.add(table);
 
-    // Subtle circular travertine/sandstone desk pad
+    // Subtle circular travertine/sandstone desk pad framing the honey-walnut board
     const matGeo = new THREE.CylinderGeometry(14.5, 14.65, 0.035, 72);
     const matMaterial = new THREE.MeshStandardMaterial({
-      color: 0xf1e8da,
-      roughness: 0.84,
+      color: 0xe6dac7,
+      roughness: 0.85,
       metalness: 0.01
     });
     const deskMat = new THREE.Mesh(matGeo, matMaterial);

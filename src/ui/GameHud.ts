@@ -49,11 +49,14 @@ export class GameHud {
   private readonly muteBtn: HTMLButtonElement;
   private readonly tileCardEl: HTMLDivElement;
   private readonly modalBackdropEl: HTMLDivElement;
+  private readonly floatingLayerEl: HTMLDivElement;
 
   private toastTimer: number | null = null;
   private latestSnapshot: GameSnapshot | null = null;
   private inspectedTile: TileData | null = null;
   private logsExpanded = false;
+  private activeModalCancel: (() => void) | null = null;
+  private activeModalConfirm: (() => void) | null = null;
 
   constructor(root: HTMLElement, handlers: GameHudHandlers) {
     this.root = root;
@@ -74,7 +77,7 @@ export class GameHud {
         <span class="hud-stage-tag" id="hud-round-tag">第 1 / 20 回合</span>
         <span class="hud-dice-tag is-hidden" id="hud-dice-tag"></span>
       </div>
-      <p class="hud-subtitle">点击任意格子查看归属与过路费 · 拖拽可自由查看沙盘</p>
+      <p class="hud-subtitle">点击任意格子查看归属与过路费 · 空格键掷骰 · 拖拽浏览沙盘</p>
     `;
     this.roundTagEl = headerCard.querySelector('#hud-round-tag') as HTMLSpanElement;
     this.diceBadgeEl = headerCard.querySelector('#hud-dice-tag') as HTMLSpanElement;
@@ -84,6 +87,11 @@ export class GameHud {
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'hud-toast is-hidden';
     this.gameplayLayerEl.appendChild(this.toastEl);
+
+    // 2b. Floating 3D-projected cash delta layer
+    this.floatingLayerEl = document.createElement('div');
+    this.floatingLayerEl.className = 'hud-floating-layer';
+    this.gameplayLayerEl.appendChild(this.floatingLayerEl);
 
     // 3. Right-side Sidebar (4-player assets + collapsible recent logs)
     const rightSidebar = document.createElement('aside');
@@ -196,15 +204,74 @@ export class GameHud {
     this.modalBackdropEl = document.createElement('div');
     this.modalBackdropEl.className = 'hud-modal-backdrop is-hidden';
     this.gameplayLayerEl.appendChild(this.modalBackdropEl);
+
+    window.addEventListener('keydown', this.handleKeyDown);
+  }
+
+  private handleKeyDown = (event: KeyboardEvent): void => {
+    if (this.gameplayLayerEl.classList.contains('is-hidden')) return;
+    const tag = (event.target as HTMLElement | null)?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    const modalOpen = !this.modalBackdropEl.classList.contains('is-hidden');
+    if (modalOpen) {
+      if (event.key === 'Enter' && this.activeModalConfirm) {
+        event.preventDefault();
+        this.activeModalConfirm();
+      } else if (event.key === 'Escape' && this.activeModalCancel) {
+        event.preventDefault();
+        this.activeModalCancel();
+      }
+      return;
+    }
+
+    if ((event.code === 'Space' || event.key === 'Enter') && !this.rollBtn.disabled) {
+      event.preventDefault();
+      this.handlers.onRollDice();
+    } else if (event.key === 'Escape' && this.inspectedTile) {
+      this.inspectedTile = null;
+      this.tileCardEl.classList.add('is-hidden');
+      this.handlers.onCloseTileCard();
+    }
+  };
+
+  public showFloatingDelta(
+    screenX: number,
+    screenY: number,
+    text: string,
+    tone: 'gain' | 'loss' | 'neutral'
+  ): void {
+    if (this.gameplayLayerEl.classList.contains('is-hidden')) return;
+
+    const clampedX = Math.max(76, Math.min(window.innerWidth - 76, screenX));
+    const clampedY = Math.max(72, Math.min(window.innerHeight - 96, screenY));
+
+    const pill = document.createElement('div');
+    pill.className = `hud-floating-delta is-${tone}`;
+    pill.textContent = text;
+    pill.style.left = `${clampedX}px`;
+    pill.style.top = `${clampedY}px`;
+    this.floatingLayerEl.appendChild(pill);
+
+    window.setTimeout(() => {
+      pill.remove();
+    }, 1500);
   }
 
   public setGameplayVisible(visible: boolean): void {
     this.gameplayLayerEl.classList.toggle('is-hidden', !visible);
     if (!visible) {
+      if (this.activeModalCancel) {
+        const cancel = this.activeModalCancel;
+        this.activeModalCancel = null;
+        this.activeModalConfirm = null;
+        cancel();
+      }
       this.inspectedTile = null;
       this.tileCardEl.classList.add('is-hidden');
       this.modalBackdropEl.classList.add('is-hidden');
       this.modalBackdropEl.innerHTML = '';
+      this.floatingLayerEl.innerHTML = '';
     }
   }
 
@@ -227,19 +294,28 @@ export class GameHud {
     `;
 
     const close = () => {
+      this.activeModalCancel = null;
+      this.activeModalConfirm = null;
       this.modalBackdropEl.classList.add('is-hidden');
       this.modalBackdropEl.innerHTML = '';
     };
 
-    this.modalBackdropEl.querySelector('#modal-end-cancel')?.addEventListener('click', () => {
-      soundEffects.playClick();
-      close();
-    });
-    this.modalBackdropEl.querySelector('#modal-end-confirm')?.addEventListener('click', () => {
+    const confirm = () => {
       soundEffects.playClick();
       close();
       this.handlers.onEndGameConfirmed();
-    });
+    };
+
+    const cancel = () => {
+      soundEffects.playClick();
+      close();
+    };
+
+    this.activeModalCancel = cancel;
+    this.activeModalConfirm = confirm;
+
+    this.modalBackdropEl.querySelector('#modal-end-cancel')?.addEventListener('click', cancel);
+    this.modalBackdropEl.querySelector('#modal-end-confirm')?.addEventListener('click', confirm);
     this.modalBackdropEl.classList.remove('is-hidden');
   }
 
@@ -477,6 +553,9 @@ export class GameHud {
         ? `购入（¥${decision.cost.toLocaleString('en-US')}）`
         : `建起${nextTierLabel}（¥${decision.cost.toLocaleString('en-US')}）`;
 
+      const currentCash = player?.cash ?? 0;
+      const afterCash = Math.max(0, currentCash - decision.cost);
+
       let tollPreview = '';
       if (decision.tile.type === 'city' && decision.tile.tolls) {
         const targetLv = isBuy ? 0 : (decision.nextLevel ?? 1);
@@ -489,7 +568,7 @@ export class GameHud {
         <div class="hud-card modal-card">
           <div class="modal-banner" style="background: ${decision.tile.accentColor}">
             <span>${isBuy ? '地产购置' : '建筑升级'} · ${player?.preset.name ?? ''}</span>
-            <span>余额 ¥${(player?.cash ?? 0).toLocaleString('en-US')}</span>
+            <span>余额 ¥${currentCash.toLocaleString('en-US')} → ¥${afterCash.toLocaleString('en-US')}</span>
           </div>
           <div class="modal-body">
             <h2 class="modal-title">${title}</h2>
@@ -503,11 +582,19 @@ export class GameHud {
         </div>
       `;
 
+      let settled = false;
       const finish = (accepted: boolean) => {
+        if (settled) return;
+        settled = true;
+        this.activeModalCancel = null;
+        this.activeModalConfirm = null;
         this.modalBackdropEl.classList.add('is-hidden');
         this.modalBackdropEl.innerHTML = '';
         resolve(accepted);
       };
+
+      this.activeModalCancel = () => finish(false);
+      this.activeModalConfirm = () => finish(true);
 
       this.modalBackdropEl.querySelector('#modal-cancel')?.addEventListener('click', () => finish(false));
       this.modalBackdropEl.querySelector('#modal-confirm')?.addEventListener('click', () => finish(true));
@@ -549,10 +636,15 @@ export class GameHud {
         if (done) return;
         done = true;
         if (timer !== null) window.clearTimeout(timer);
+        this.activeModalCancel = null;
+        this.activeModalConfirm = null;
         this.modalBackdropEl.classList.add('is-hidden');
         this.modalBackdropEl.innerHTML = '';
         resolve();
       };
+
+      this.activeModalCancel = finish;
+      this.activeModalConfirm = finish;
 
       this.modalBackdropEl.querySelector('#modal-event-ok')?.addEventListener('click', finish);
       this.modalBackdropEl.classList.remove('is-hidden');

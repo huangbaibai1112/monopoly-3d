@@ -31,11 +31,11 @@ export function createWoodTextures(maxAnisotropy = 8): WoodTextureSet {
 
   const rand = createSeededRandom(2026);
 
-  // Warm honey-birch base gradient
+  // Rich honeyed walnut-teak wood base gradient
   const baseGrad = cCtx.createLinearGradient(0, 0, 0, size);
-  baseGrad.addColorStop(0, '#DFC8A7');
-  baseGrad.addColorStop(0.5, '#D7BC96');
-  baseGrad.addColorStop(1, '#DFC8A7');
+  baseGrad.addColorStop(0, '#CCA77C');
+  baseGrad.addColorStop(0.5, '#C0986B');
+  baseGrad.addColorStop(1, '#CCA77C');
   cCtx.fillStyle = baseGrad;
   cCtx.fillRect(0, 0, size, size);
 
@@ -48,10 +48,10 @@ export function createWoodTextures(maxAnisotropy = 8): WoodTextureSet {
     const freq = 0.008 + rand() * 0.015;
     const amp = 2 + rand() * 7;
     const phase = rand() * Math.PI * 2;
-    const alpha = 0.03 + rand() * 0.08;
+    const alpha = 0.04 + rand() * 0.095;
     const isDark = rand() > 0.35;
 
-    cCtx.strokeStyle = isDark ? `rgba(148, 108, 68, ${alpha})` : `rgba(248, 236, 218, ${alpha * 0.85})`;
+    cCtx.strokeStyle = isDark ? `rgba(116, 78, 42, ${alpha})` : `rgba(244, 226, 198, ${alpha * 0.8})`;
     cCtx.lineWidth = 0.8 + rand() * 2.2;
     cCtx.beginPath();
 
@@ -78,9 +78,9 @@ export function createWoodTextures(maxAnisotropy = 8): WoodTextureSet {
     const x = rand() * size;
     const y = rand() * size;
     const len = 8 + rand() * 24;
-    cCtx.fillStyle = `rgba(135, 98, 62, ${0.04 + rand() * 0.06})`;
+    cCtx.fillStyle = `rgba(104, 68, 38, ${0.05 + rand() * 0.07})`;
     cCtx.fillRect(x, y, len, 1);
-    bCtx.fillStyle = `rgba(65, 65, 65, 0.12)`;
+    bCtx.fillStyle = `rgba(65, 65, 65, 0.14)`;
     bCtx.fillRect(x, y, len, 1);
   }
 
@@ -99,7 +99,8 @@ export function createWoodTextures(maxAnisotropy = 8): WoodTextureSet {
 }
 
 /**
- * Generates a fine warm linen / travertine tabletop surface texture.
+ * Generates a warm oat-linen / sunlit sandstone tabletop surface texture
+ * with gallery figure-ground separation so porcelain tiles pop crisply.
  */
 export function createLinenTableTexture(maxAnisotropy = 8): THREE.CanvasTexture {
   const size = 512;
@@ -109,7 +110,7 @@ export function createLinenTableTexture(maxAnisotropy = 8): THREE.CanvasTexture 
   const ctx = canvas.getContext('2d')!;
   const rand = createSeededRandom(888);
 
-  ctx.fillStyle = '#F6F0E6';
+  ctx.fillStyle = '#EAE0D1';
   ctx.fillRect(0, 0, size, size);
 
   // Ultra-subtle cross-weave linen fibers
