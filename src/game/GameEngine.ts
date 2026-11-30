@@ -1,3 +1,4 @@
+import { evaluateAiBuy, evaluateAiUpgrade } from './aiProfiles';
 import { BOARD_TILES } from './boardData';
 import { drawEventCard } from './eventCards';
 import {
@@ -337,6 +338,7 @@ export class GameEngine {
       }
 
       let wantsBuy = false;
+      let aiQuip = '';
       if (player.control === 'human') {
         this.phase = 'awaiting_decision';
         this.emitState();
@@ -351,7 +353,16 @@ export class GameEngine {
       } else {
         await this.delay(450);
         if (this.isStale(version)) return;
-        wantsBuy = this.aiShouldBuy(player, tile.price);
+        const aiRes = evaluateAiBuy({
+          player,
+          tile,
+          properties: this.properties,
+          players: this.players,
+          round: this.round,
+          maxRounds: this.maxRounds
+        });
+        wantsBuy = aiRes.accept;
+        aiQuip = aiRes.quip;
       }
 
       if (wantsBuy && player.cash >= tile.price) {
@@ -359,12 +370,14 @@ export class GameEngine {
         prop.ownerId = player.id;
         prop.level = 0;
         this.scene.setTilePropertyVisual(tile.id, player.preset.color, 0, true);
-        const msg = `${player.preset.name} 购入 ${tile.name}（-¥${tile.price.toLocaleString('en-US')}）`;
+        const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
+        const msg = `${player.preset.name} 购入 ${tile.name}（-¥${tile.price.toLocaleString('en-US')}）${quipSuffix}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
         this.emitState();
       } else {
-        const msg = `${player.preset.name} 选择放弃购买 ${tile.name}`;
+        const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
+        const msg = `${player.preset.name} 放弃购买 ${tile.name}${quipSuffix}`;
         this.pushLog(msg, player.preset.color);
         this.callbacks.onToast(msg);
       }
@@ -381,6 +394,7 @@ export class GameEngine {
         }
 
         let wantsUpgrade = false;
+        let aiQuip = '';
         if (player.control === 'human') {
           this.phase = 'awaiting_decision';
           this.emitState();
@@ -396,7 +410,16 @@ export class GameEngine {
         } else {
           await this.delay(450);
           if (this.isStale(version)) return;
-          wantsUpgrade = this.aiShouldUpgrade(player, tile.buildCost);
+          const aiRes = evaluateAiUpgrade({
+            player,
+            tile,
+            properties: this.properties,
+            players: this.players,
+            round: this.round,
+            maxRounds: this.maxRounds
+          });
+          wantsUpgrade = aiRes.accept;
+          aiQuip = aiRes.quip;
         }
 
         if (wantsUpgrade && player.cash >= tile.buildCost) {
@@ -404,10 +427,15 @@ export class GameEngine {
           prop.level = nextLevel;
           this.scene.setTilePropertyVisual(tile.id, player.preset.color, nextLevel, true);
           const tierNames = ['', '1 级小屋', '2 级洋房', '3 级地标酒店'];
-          const msg = `${player.preset.name} 在 ${tile.name} 建起${tierNames[nextLevel]}（-¥${tile.buildCost.toLocaleString('en-US')}）`;
+          const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
+          const msg = `${player.preset.name} 在 ${tile.name} 建起${tierNames[nextLevel]}（-¥${tile.buildCost.toLocaleString('en-US')}）${quipSuffix}`;
           this.pushLog(msg, player.preset.color);
           this.callbacks.onToast(msg);
           this.emitState();
+        } else if (player.control === 'ai' && aiQuip) {
+          const msg = `${player.preset.name} 暂未升级 ${tile.name}：「${aiQuip}」`;
+          this.pushLog(msg, player.preset.color);
+          this.callbacks.onToast(msg);
         }
       } else {
         this.callbacks.onToast(`${player.preset.name} 回到自家地标 ${tile.name}`);
@@ -607,16 +635,6 @@ export class GameEngine {
     const bankruptMsg = `${payer.preset.name} 资金耗尽宣告破产，退出本局比赛！`;
     this.pushLog(bankruptMsg, payer.preset.color);
     this.callbacks.onToast(bankruptMsg);
-  }
-
-  private aiShouldBuy(player: PlayerState, price: number): boolean {
-    const ownedCount = Object.values(this.properties).filter((p) => p.ownerId === player.id).length;
-    if (ownedCount < 2 && player.cash >= price + 600) return true;
-    return player.cash - price >= 1800;
-  }
-
-  private aiShouldUpgrade(player: PlayerState, buildCost: number): boolean {
-    return player.cash - buildCost >= 2200;
   }
 
   private advanceToNextTurn(version: number): void {

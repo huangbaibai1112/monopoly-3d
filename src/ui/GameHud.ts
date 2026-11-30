@@ -1,3 +1,4 @@
+import { AI_PERSONALITIES } from '../game/aiProfiles';
 import { BOARD_TILES } from '../game/boardData';
 import type {
   EventCard,
@@ -198,15 +199,21 @@ export class GameHud {
         badgeText = '回合';
       }
 
+      const aiProfile = AI_PERSONALITIES[player.preset.kind];
+      const roleLabel = player.control === 'human' ? '人类' : `AI·${aiProfile.tag}`;
+
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `roster-item${isActive ? ' is-active' : ''}${player.bankrupt ? ' is-bankrupt' : ''}`;
+      if (player.control === 'ai') {
+        btn.title = `${aiProfile.tag}：${aiProfile.summary}`;
+      }
       btn.innerHTML = `
         <span class="roster-swatch" style="background: ${player.preset.color}"></span>
         <span class="roster-info">
           <span class="roster-name-row">
             <span class="roster-name">${player.preset.name}</span>
-            <span class="roster-role-chip">${player.control === 'human' ? '人类' : 'AI'}</span>
+            <span class="roster-role-chip">${roleLabel}</span>
           </span>
           <span class="roster-meta-row">
             <strong class="roster-cash">¥${player.cash.toLocaleString('en-US')}</strong>
