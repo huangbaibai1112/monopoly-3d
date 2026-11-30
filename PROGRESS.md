@@ -1,13 +1,13 @@
 # 项目开发进度 (PROGRESS.md)
 
-> **当前阶段**：需求与规范已对齐，准备进入阶段 1（项目初始化与 3D 棋盘搭建）。
+> **当前阶段**：阶段 1（项目初始化与 3D 沙盘棋盘）已完成，准备进入阶段 2（Q 版动物棋子与回合镜头旋转）。
 
 ## 开发里程碑清单
 
 ### 阶段 1：项目初始化与 3D 沙盘棋盘
-- [ ] 初始化 Vite + TypeScript + Three.js 项目结构（`src/game/`、`src/scene/`、`src/assets/`、`src/ui/`）
-- [ ] 搭建奶油桌游马卡龙浅色系 3D 场景与柔和灯光阴影
-- [ ] 构建回字形 3D 棋盘（28~36 格），使用 `CanvasTexture` 绘制中文城市名与价格
+- [x] 初始化 Vite + TypeScript + Three.js 项目结构（`src/game/`、`src/scene/`、`src/assets/`、`src/ui/`）
+- [x] 搭建奶油桌游马卡龙浅色系 3D 场景与柔和灯光阴影
+- [x] 构建回字形 3D 棋盘（28~36 格），使用 `CanvasTexture` 绘制中文城市名与价格
 
 ### 阶段 2：Q 版动物棋子与回合镜头旋转
 - [ ] 实现程序化 Q 版动物占位棋子，并预留 `loadCharacterModel(glbPath)` 接口
@@ -27,7 +27,15 @@
 - [ ] 实现 `localStorage` 自动存档、主动结束清空记录、Web Audio 轻量音效与静音开关
 
 ## 最近变更记录
+- **阶段 1 完成**：
+  - 新增项目工程配置：`package.json`、`tsconfig.json`、`vite.config.ts`、`.gitignore`、`index.html`、`public/models/.gitkeep`。
+  - 数据与资源接口：创建 `src/game/types.ts`、`src/game/boardData.ts`（32 格完整《中国之旅》回字形棋盘：21 座中国城市、4 座交通枢纽、起点、休息驿站及机会/命运格）与 `src/assets/modelLoader.ts`（预留 `loadCharacterModel(glbPath)` 接口）。
+  - 3D 奶油桌游场景：实现 `src/scene/SceneManager.ts`（`#FAF7F2` 暖奶白底色、柔和半球光与 `PCFSoftShadowMap` 阴影、`OrbitControls` 阻尼拖拽、平滑视角复位与点击射线检测）、`src/scene/TileTextureFactory.ts`（高清 `CanvasTexture` 动态绘制中文城市名、莫兰迪/马卡龙色条、交通图标与价格标签）、`src/scene/BoardBuilder.ts`（浅木纹立体棋盘托盘、32 格带归属变色底座的卡片砖块，已预留 `getTileSlotPosition` 2×2 站位偏移与 `setTileOwnerVisual` 接口）及 `src/scene/CenterDiorama.ts`（中央中国风 3D 沙盘底座：微缩中国轮廓地形、青瓷水盘、雪山、双江、亭台宝塔、长城与漂浮云朵）。
+  - 轻量预览 UI：实现 `src/ui/Stage1Hud.ts`、`src/styles/main.css`、`src/main.ts`，支持拖拽/缩放、缓慢旋转开关、视角复位与点击任意格子弹出详情卡。
+  - 本地验证：`npm run build`（`tsc && vite build`）通过无报错；无头浏览器（1280×800 桌面端与 390×844 移动端）渲染验证控制台 0 报错，贴图清晰、配色温润。
 - **初始化**：完成需求对齐，创建 `README.md`、`PROMPT.md`、`AGENTS.md`、`PROGRESS.md`。
 
 ## 待办与注意事项
 - 模型目录预留在 `public/models/`，后续用户会放入 AI 生成的 `.glb` 动物棋子。
+- `BoardBuilder` 已内置 `getTileSlotPosition(tileId, playerSlot)`、`getTileOutwardNormal(tileId)` 与 `setTileOwnerVisual(tileId, colorHex)`，阶段 2/3 可直接复用。
+- 中央沙盘南侧水盘与“中国之旅”铭牌区域留出了开阔空间，阶段 3 投掷 3D 骰子时可落在中央区域避免穿模。
