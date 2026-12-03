@@ -59,6 +59,13 @@ hud = new GameHud(hudRoot, {
 engine = new GameEngine(sceneManager, {
   onStateChange: (snapshot) => hud?.updateState(snapshot),
   onToast: (message) => hud?.showToast(message),
+  onTurnBanner: (round, player) => hud?.showTurnBanner(round, player, sceneManager.getSpeedMultiplier()),
+  onSpeechBubble: (playerId, quip) => {
+    const pos = sceneManager.projectPlayerScreenPos(playerId);
+    if (pos) {
+      hud?.showSpeechBubble(pos.x, pos.y, quip, sceneManager.getSpeedMultiplier());
+    }
+  },
   onCashDelta: (playerId, text, tone) => {
     const pos = sceneManager.projectPlayerScreenPos(playerId);
     if (pos) {

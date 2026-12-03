@@ -35,7 +35,6 @@ export class SceneManager {
   private speedMultiplier: 1 | 2 = 1;
   private moving = false;
 
-  private readonly defaultTarget = new THREE.Vector3(0, 0.35, 0.0);
   private autoRotateEnabled = false;
   private animationFrameId: number | null = null;
   private pointerDownPos = { x: 0, y: 0 };
@@ -448,6 +447,14 @@ export class SceneManager {
     animate = true
   ): void {
     this.board.setTilePropertyVisual(tileId, ownerColorHex, level, animate);
+  }
+
+  public setDestinationBeacon(tileId: number | null): void {
+    this.board.setDestinationBeacon(tileId);
+  }
+
+  public spawnGoldSparklesAtTile(tileId: number, count = 16): void {
+    this.board.spawnGoldSparkles(tileId, count);
   }
 
   public setPlayerBankruptVisual(playerId: number, bankrupt: boolean): void {

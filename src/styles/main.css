@@ -659,11 +659,10 @@ body {
   backdrop-filter: blur(3px);
   pointer-events: auto;
   z-index: 30;
-  transition: opacity 0.22s ease;
 }
 
 .hud-modal-backdrop.is-hidden {
-  opacity: 0;
+  display: none;
   pointer-events: none;
 }
 
@@ -676,8 +675,8 @@ body {
 
 @keyframes modal-pop {
   from {
-    opacity: 0;
-    transform: translateY(10px) scale(0.95);
+    opacity: 0.92;
+    transform: translateY(8px) scale(0.96);
   }
   to {
     opacity: 1;
@@ -1277,4 +1276,599 @@ body {
     transform: translate(-50%, -64px) scale(0.96);
   }
 }
+
+/* Gentle breathing gold rim when it's human player's turn to roll */
+.hud-roll-cta.is-ready-pulse {
+  animation: cta-gold-breathe 2.2s ease-in-out infinite;
+}
+
+@keyframes cta-gold-breathe {
+  0%,
+  100% {
+    box-shadow:
+      0 12px 28px rgba(92, 66, 40, 0.24),
+      0 0 0 3px rgba(223, 185, 112, 0.18);
+  }
+  50% {
+    box-shadow:
+      0 14px 32px rgba(92, 66, 40, 0.3),
+      0 0 0 6px rgba(223, 185, 112, 0.36);
+  }
+}
+
+/* Lightweight Turn Transition Ribbon */
+.hud-turn-ribbon {
+  position: absolute;
+  top: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 16px;
+  border-radius: 999px;
+  background: rgba(253, 249, 241, 0.96);
+  border: 1.5px solid rgba(197, 161, 103, 0.58);
+  box-shadow: 0 10px 28px rgba(84, 62, 38, 0.14);
+  font-size: 12.5px;
+  color: var(--text-primary);
+  pointer-events: none;
+  z-index: 25;
+  transition:
+    opacity 0.22s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hud-turn-ribbon.is-hidden {
+  opacity: 0;
+  transform: translate(-50%, -12px);
+}
+
+.turn-ribbon-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.turn-ribbon-round {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8b6a41;
+}
+
+.turn-ribbon-name {
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.turn-ribbon-role {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(223, 185, 112, 0.2);
+  color: #7c5c40;
+}
+
+/* 3D Projected Comic Speech Bubbles above AI Figurines */
+.hud-speech-bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  max-width: 220px;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(255, 252, 246, 0.97);
+  border: 1.5px solid rgba(197, 161, 103, 0.6);
+  color: #3f2f22;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  box-shadow: 0 10px 24px rgba(82, 58, 36, 0.16);
+  pointer-events: none;
+  animation: speech-pop 0.24s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  transition: opacity 0.24s ease, transform 0.24s ease;
+}
+
+.hud-speech-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: rgba(255, 252, 246, 0.97);
+  border-right: 1.5px solid rgba(197, 161, 103, 0.6);
+  border-bottom: 1.5px solid rgba(197, 161, 103, 0.6);
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.hud-speech-bubble.is-fading {
+  opacity: 0;
+  transform: translate(-50%, -115%) scale(0.95);
+}
+
+@keyframes speech-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -82%) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1);
+  }
+}
+
+/* Leader Crown Icon on Roster */
+.leader-crown-icon {
+  display: inline-block;
+  margin-left: 4px;
+  vertical-align: -1px;
+}
+
+/* Tile Inspector Same-Region Ownership Strip */
+.tile-region-strip {
+  margin-bottom: 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(244, 236, 223, 0.55);
+  border: 1px solid rgba(197, 161, 103, 0.26);
+}
+
+.tile-region-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #846944;
+  margin-bottom: 5px;
+}
+
+.tile-region-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.tile-region-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: rgba(255, 253, 249, 0.85);
+  border: 1px solid rgba(197, 161, 103, 0.28);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.tile-region-chip.is-self {
+  color: var(--text-primary);
+  border-color: var(--gold-accent);
+  background: #fbf3e4;
+}
+
+.tile-region-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid;
+}
+
+/* Physical Collector Title Deed Buy / Upgrade Modal */
+.modal-deed-card {
+  width: 410px;
+  border: 1.5px solid rgba(197, 161, 103, 0.62);
+}
+
+.deed-body {
+  position: relative;
+}
+
+.deed-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.deed-seal {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  border: 1.5px solid;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  background: rgba(255, 252, 246, 0.9);
+  transform: rotate(-4deg);
+}
+
+.deed-ladder {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.deed-tier-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 7px 4px;
+  border-radius: 8px;
+  background: rgba(244, 236, 223, 0.55);
+  border: 1px solid rgba(197, 161, 103, 0.25);
+  font-size: 10.5px;
+  color: var(--text-secondary);
+}
+
+.deed-tier-cell strong {
+  font-size: 12px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.deed-tier-cell.is-passed {
+  opacity: 0.65;
+}
+
+.deed-tier-cell.is-target {
+  background: rgba(246, 232, 206, 0.95);
+  border-color: var(--gold-accent);
+  color: #7c552b;
+  box-shadow: 0 3px 10px rgba(197, 161, 103, 0.24);
+}
+
+.deed-tier-cell.is-target strong {
+  color: #5e3c1b;
+}
+
+.deed-roi-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.deed-roi-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 252, 246, 0.92);
+  border: 1px solid rgba(197, 161, 103, 0.45);
+  color: #7c5c40;
+}
+
+/* 3D Flip Chinese Travel Postcard Event Modal */
+.event-flip-stage {
+  perspective: 1100px;
+  width: 386px;
+  max-width: calc(100vw - 28px);
+}
+
+.event-flip-inner {
+  position: relative;
+  width: 100%;
+  transform-style: preserve-3d;
+  animation: postcard-flip-in 0.62s cubic-bezier(0.22, 1.12, 0.36, 1) forwards;
+}
+
+@keyframes postcard-flip-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) rotateY(180deg) scale(0.92);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateY(0deg) scale(1);
+  }
+}
+
+.event-card-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.event-card-back {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  background: var(--deck-color, #d48a5e);
+  transform: rotateY(180deg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  box-shadow: var(--shadow-soft);
+}
+
+.card-back-frame {
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  border: 1.5px solid rgba(255, 248, 236, 0.65);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.card-back-seal {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 248, 236, 0.85);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 28px;
+  font-weight: 800;
+  color: #fffaf0;
+}
+
+.card-back-caption {
+  font-size: 12px;
+  letter-spacing: 0.22em;
+  color: rgba(255, 250, 240, 0.9);
+}
+
+.event-card-front {
+  width: 100%;
+}
+
+.postcard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.postcard-effect-pill {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid;
+  font-size: 11.5px;
+  font-weight: 800;
+  background: rgba(255, 252, 246, 0.92);
+}
+
+.postcard-stamp {
+  flex-shrink: 0;
+  width: 44px;
+  height: 52px;
+  border: 2px dashed;
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 250, 242, 0.92);
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 15px;
+  font-weight: 800;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.14em;
+  transform: rotate(4deg);
+}
+
+/* Victory Rankings Confetti & Fun Superlative Awards */
+.modal-confetti-layer {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 0;
+}
+
+.confetti-piece {
+  position: absolute;
+  top: -16px;
+  width: 9px;
+  height: 15px;
+  border-radius: 2px;
+  opacity: 0.85;
+  animation: confetti-drift linear infinite;
+}
+
+@keyframes confetti-drift {
+  0% {
+    transform: translateY(-20px) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.88;
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translateY(104dvh) rotate(520deg);
+    opacity: 0;
+  }
+}
+
+.modal-rankings {
+  position: relative;
+  z-index: 1;
+}
+
+.ranking-name-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ranking-award-tag {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(223, 181, 98, 0.24);
+  border: 1px solid rgba(197, 161, 103, 0.5);
+  color: #7c5628;
+}
+
+/* Mobile-only Battle Report Drawer */
+.hud-mobile-log-btn {
+  display: none;
+}
+
+.hud-mobile-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(58, 44, 30, 0.24);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  pointer-events: auto;
+  z-index: 35;
+}
+
+.hud-mobile-drawer-backdrop.is-hidden {
+  display: none;
+}
+
+.mobile-drawer-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: 74dvh;
+  overflow-y: auto;
+  padding: 14px 15px;
+  animation: modal-pop 0.22s ease forwards;
+}
+
+.mobile-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.mobile-drawer-head h3 {
+  margin: 0;
+  font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', Georgia, serif;
+  font-size: 17px;
+  color: var(--text-primary);
+}
+
+.drawer-close-btn {
+  color: var(--text-primary);
+  background: rgba(235, 224, 206, 0.65);
+}
+
+.mobile-drawer-section {
+  margin-top: 10px;
+}
+
+.drawer-section-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #846944;
+  margin-bottom: 6px;
+}
+
+.drawer-player-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drawer-player-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: rgba(244, 236, 223, 0.56);
+}
+
+.drawer-player-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.drawer-player-top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12.5px;
+}
+
+.drawer-player-cash {
+  margin-left: auto;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #6a4d30;
+}
+
+.drawer-player-desc {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.drawer-log-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.drawer-empty {
+  margin: 4px 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 720px) {
+  .hud-mobile-log-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    border-radius: 9px;
+    pointer-events: auto;
+  }
+
+  .hud-turn-ribbon {
+    top: 52px;
+    padding: 5px 12px;
+    font-size: 11.5px;
+  }
+
+  .mobile-drawer-sheet .roster-role-chip {
+    display: inline-flex;
+  }
+
+  .deed-ladder {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 

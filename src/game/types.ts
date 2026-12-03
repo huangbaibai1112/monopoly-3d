@@ -140,13 +140,19 @@ export type EventCardEffect =
   | { kind: 'teleport'; targetTileId: number }
   | { kind: 'rest'; turns: number }
   | { kind: 'per_property_bonus'; amountPerProperty: number }
-  | { kind: 'collect_from_others'; amountEach: number };
+  | { kind: 'collect_from_others'; amountEach: number }
+  | { kind: 'pay_each_other'; amountEach: number }
+  | { kind: 'free_upgrade' };
 
 export interface EventCard {
   id: string;
   deck: 'chance' | 'fate';
   title: string;
   description: string;
+  /** Two-character Chinese postcard seal text (e.g. '疾驰', '文旅') */
+  stamp: string;
+  /** Crisp summary pill text shown on the postcard front (e.g. '+¥2,000', '免费升 1 级') */
+  badgeText: string;
   effect: EventCardEffect;
 }
 
@@ -190,6 +196,8 @@ export interface PlayerRankingEntry {
   propertyValue: number;
   totalAssets: number;
   rank: number;
+  /** Optional fun superlative award title earned in the match */
+  awardTag?: string;
 }
 
 export interface GameSnapshot {

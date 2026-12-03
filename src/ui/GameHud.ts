@@ -33,6 +33,8 @@ const TILE_TYPE_LABELS: Record<TileType, string> = {
 
 const LEVEL_LABELS = ['空地（已插旗）', '1 级小屋', '2 级洋房', '3 级地标酒店'];
 
+const LEADER_CROWN_SVG = `<svg class="leader-crown-icon" viewBox="0 0 18 14" width="13" height="10" aria-label="总资产领先"><path d="M1.5 11.5L3 3.5L6.5 7L9 2L11.5 7L15 3.5L16.5 11.5H1.5Z" fill="#DFB562" stroke="#9E7432" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
+
 export class GameHud {
   private readonly root: HTMLElement;
   private readonly handlers: GameHudHandlers;
@@ -41,9 +43,12 @@ export class GameHud {
   private readonly roundTagEl: HTMLSpanElement;
   private readonly diceBadgeEl: HTMLSpanElement;
   private readonly toastEl: HTMLDivElement;
+  private readonly turnRibbonEl: HTMLDivElement;
   private readonly rosterListEl: HTMLDivElement;
   private readonly logToggleBtn: HTMLButtonElement;
   private readonly logListEl: HTMLDivElement;
+  private readonly mobileLogBtn: HTMLButtonElement;
+  private readonly mobileDrawerEl: HTMLDivElement;
   private readonly rollBtn: HTMLButtonElement;
   private readonly speedBtn: HTMLButtonElement;
   private readonly muteBtn: HTMLButtonElement;
@@ -52,9 +57,11 @@ export class GameHud {
   private readonly floatingLayerEl: HTMLDivElement;
 
   private toastTimer: number | null = null;
+  private turnRibbonTimer: number | null = null;
   private latestSnapshot: GameSnapshot | null = null;
   private inspectedTile: TileData | null = null;
   private logsExpanded = false;
+  private mobileDrawerOpen = false;
   private activeModalCancel: (() => void) | null = null;
   private activeModalConfirm: (() => void) | null = null;
 
@@ -83,12 +90,27 @@ export class GameHud {
     this.diceBadgeEl = headerCard.querySelector('#hud-dice-tag') as HTMLSpanElement;
     this.gameplayLayerEl.appendChild(headerCard);
 
-    // 2. Top-center lightweight Toast
+    // 1b. Mobile-only compact Battle Report & AI Roster toggle button (top-right on mobile)
+    this.mobileLogBtn = document.createElement('button');
+    this.mobileLogBtn.type = 'button';
+    this.mobileLogBtn.className = 'hud-btn hud-mobile-log-btn';
+    this.mobileLogBtn.textContent = '战报';
+    this.mobileLogBtn.addEventListener('click', () => {
+      soundEffects.playClick();
+      this.toggleMobileDrawer(!this.mobileDrawerOpen);
+    });
+    this.gameplayLayerEl.appendChild(this.mobileLogBtn);
+
+    // 2. Top-center lightweight Turn Ribbon & Toast
+    this.turnRibbonEl = document.createElement('div');
+    this.turnRibbonEl.className = 'hud-turn-ribbon is-hidden';
+    this.gameplayLayerEl.appendChild(this.turnRibbonEl);
+
     this.toastEl = document.createElement('div');
     this.toastEl.className = 'hud-toast is-hidden';
     this.gameplayLayerEl.appendChild(this.toastEl);
 
-    // 2b. Floating 3D-projected cash delta layer
+    // 2b. Floating 3D-projected cash delta & AI speech bubble layer
     this.floatingLayerEl = document.createElement('div');
     this.floatingLayerEl.className = 'hud-floating-layer';
     this.gameplayLayerEl.appendChild(this.floatingLayerEl);
@@ -189,7 +211,7 @@ export class GameHud {
     utilityBar.append(this.muteBtn, this.speedBtn, overviewBtn, resetBtn, endBtn);
     this.gameplayLayerEl.appendChild(utilityBar);
 
-    // 4b. Dedicated Bottom-right Hero Roll CTA (keeps Start/Harbin corner unobstructed)
+    // 4b. Dedicated Bottom-right Hero Roll CTA
     const actionDock = document.createElement('div');
     actionDock.className = 'hud-controls';
 
@@ -207,7 +229,17 @@ export class GameHud {
     this.tileCardEl.className = 'hud-card tile-inspector is-hidden';
     this.gameplayLayerEl.appendChild(this.tileCardEl);
 
-    // 6. Modal Backdrop for Buy/Upgrade, Event Card, Confirm End, and Rankings
+    // 5b. Mobile Battle Report & AI Personalities Drawer
+    this.mobileDrawerEl = document.createElement('div');
+    this.mobileDrawerEl.className = 'hud-mobile-drawer-backdrop is-hidden';
+    this.mobileDrawerEl.addEventListener('click', (ev) => {
+      if (ev.target === this.mobileDrawerEl) {
+        this.toggleMobileDrawer(false);
+      }
+    });
+    this.gameplayLayerEl.appendChild(this.mobileDrawerEl);
+
+    // 6. Modal Backdrop for Title Deed, 3D Flip Event Card, Confirm End, and Victory Rankings
     this.modalBackdropEl = document.createElement('div');
     this.modalBackdropEl.className = 'hud-modal-backdrop is-hidden';
     this.gameplayLayerEl.appendChild(this.modalBackdropEl);
@@ -219,6 +251,11 @@ export class GameHud {
     if (this.gameplayLayerEl.classList.contains('is-hidden')) return;
     const tag = (event.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+    if (this.mobileDrawerOpen && event.key === 'Escape') {
+      this.toggleMobileDrawer(false);
+      return;
+    }
 
     const modalOpen = !this.modalBackdropEl.classList.contains('is-hidden');
     if (modalOpen) {
@@ -241,6 +278,134 @@ export class GameHud {
       this.handlers.onCloseTileCard();
     }
   };
+
+  private toggleMobileDrawer(open: boolean): void {
+    this.mobileDrawerOpen = open;
+    this.mobileLogBtn.classList.toggle('is-active', open);
+    if (!open) {
+      this.mobileDrawerEl.classList.add('is-hidden');
+      this.mobileDrawerEl.innerHTML = '';
+      return;
+    }
+    this.renderMobileDrawer();
+    this.mobileDrawerEl.classList.remove('is-hidden');
+  }
+
+  private renderMobileDrawer(): void {
+    const snap = this.latestSnapshot;
+    if (!snap) return;
+
+    const aiProfilesHtml = snap.players
+      .map((p) => {
+        const isAi = p.control === 'ai';
+        const prof = isAi ? getAiPersonalityById(p.aiPersonalityId) : null;
+        const propCount = Object.values(snap.properties).filter((pr) => pr.ownerId === p.id).length;
+        return `
+          <div class="drawer-player-row">
+            <span class="roster-swatch" style="background: ${p.preset.color}"></span>
+            <div class="drawer-player-info">
+              <div class="drawer-player-top">
+                <strong>${p.preset.name}</strong>
+                <span class="roster-role-chip">${isAi && prof ? `AI·${prof.tag}` : '人类旅人'}</span>
+                <span class="drawer-player-cash">¥${p.cash.toLocaleString('en-US')} · ${propCount} 产</span>
+              </div>
+              ${prof ? `<p class="drawer-player-desc">${prof.summary}</p>` : ''}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+
+    const logsHtml = snap.logs
+      .slice(0, 16)
+      .map(
+        (entry) => `
+          <div class="log-entry">
+            <span class="log-dot" style="background: ${entry.accentColor ?? '#c5a167'}"></span>
+            <span class="log-text"><span class="log-round">R${entry.round}</span> ${entry.text}</span>
+          </div>
+        `
+      )
+      .join('');
+
+    this.mobileDrawerEl.innerHTML = `
+      <div class="hud-card mobile-drawer-sheet">
+        <div class="mobile-drawer-head">
+          <h3>本局战报与 AI 流派</h3>
+          <button type="button" class="tile-close-btn drawer-close-btn" aria-label="关闭战报">×</button>
+        </div>
+        <div class="mobile-drawer-section">
+          <span class="drawer-section-label">旅人流派一览</span>
+          <div class="drawer-player-list">${aiProfilesHtml}</div>
+        </div>
+        <div class="mobile-drawer-section">
+          <span class="drawer-section-label">最近动态</span>
+          <div class="drawer-log-list">${logsHtml || '<p class="drawer-empty">暂无记录</p>'}</div>
+        </div>
+      </div>
+    `;
+
+    this.mobileDrawerEl.querySelector('.drawer-close-btn')?.addEventListener('click', () => {
+      soundEffects.playClick();
+      this.toggleMobileDrawer(false);
+    });
+  }
+
+  /**
+   * Brief collector-style ribbon gliding in at top center when a player's turn starts.
+   */
+  public showTurnBanner(round: number, player: PlayerState, speedMultiplier = 1): void {
+    if (this.gameplayLayerEl.classList.contains('is-hidden')) return;
+    const roleTag =
+      player.control === 'human'
+        ? '你的回合'
+        : `AI · ${getAiPersonalityById(player.aiPersonalityId).tag}`;
+
+    this.turnRibbonEl.innerHTML = `
+      <span class="turn-ribbon-dot" style="background: ${player.preset.color}"></span>
+      <span class="turn-ribbon-round">第 ${round} 回合</span>
+      <strong class="turn-ribbon-name">${player.preset.name}</strong>
+      <span class="turn-ribbon-role">${roleTag}</span>
+    `;
+    this.turnRibbonEl.classList.remove('is-hidden');
+
+    if (this.turnRibbonTimer !== null) {
+      window.clearTimeout(this.turnRibbonTimer);
+    }
+    const showMs = Math.round(1150 / Math.max(1, speedMultiplier));
+    this.turnRibbonTimer = window.setTimeout(() => {
+      this.turnRibbonEl.classList.add('is-hidden');
+      this.turnRibbonTimer = null;
+    }, showMs);
+  }
+
+  /**
+   * Comic-style cream speech bubble anchored above an AI figurine on the 3D board.
+   */
+  public showSpeechBubble(
+    screenX: number,
+    screenY: number,
+    quip: string,
+    speedMultiplier = 1
+  ): void {
+    if (this.gameplayLayerEl.classList.contains('is-hidden') || !quip) return;
+
+    const clampedX = Math.max(118, Math.min(window.innerWidth - 118, screenX));
+    const clampedY = Math.max(90, Math.min(window.innerHeight - 130, screenY - 26));
+
+    const bubble = document.createElement('div');
+    bubble.className = 'hud-speech-bubble';
+    bubble.textContent = `「${quip}」`;
+    bubble.style.left = `${clampedX}px`;
+    bubble.style.top = `${clampedY}px`;
+    this.floatingLayerEl.appendChild(bubble);
+
+    const ttl = Math.round(2300 / Math.max(1, speedMultiplier * 0.85));
+    window.setTimeout(() => {
+      bubble.classList.add('is-fading');
+      window.setTimeout(() => bubble.remove(), 260);
+    }, ttl);
+  }
 
   public showFloatingDelta(
     screenX: number,
@@ -274,8 +439,10 @@ export class GameHud {
         this.activeModalConfirm = null;
         cancel();
       }
+      this.toggleMobileDrawer(false);
       this.inspectedTile = null;
       this.tileCardEl.classList.add('is-hidden');
+      this.turnRibbonEl.classList.add('is-hidden');
       this.modalBackdropEl.classList.add('is-hidden');
       this.modalBackdropEl.innerHTML = '';
       this.floatingLayerEl.innerHTML = '';
@@ -329,18 +496,42 @@ export class GameHud {
   public updateState(snapshot: GameSnapshot): void {
     this.latestSnapshot = snapshot;
 
-    // Update round pill (supports fixed rounds or unlimited elimination mode)
     this.roundTagEl.textContent =
       snapshot.maxRounds > 0
         ? `第 ${snapshot.round} / ${snapshot.maxRounds} 回合`
         : `第 ${snapshot.round} 回合 · 淘汰制`;
 
-    // Update last dice badge (single die 1..6)
     if (snapshot.lastDice !== null) {
       this.diceBadgeEl.textContent = `点数 ${snapshot.lastDice}`;
       this.diceBadgeEl.classList.remove('is-hidden');
     } else {
       this.diceBadgeEl.classList.add('is-hidden');
+    }
+
+    // Determine current net-worth leader (cash + property & build value) for golden crown badge
+    let leaderId: number | null = null;
+    let highestAssets = -1;
+    let tieCount = 0;
+    for (const p of snapshot.players) {
+      if (p.bankrupt) continue;
+      let propVal = 0;
+      for (const prop of Object.values(snapshot.properties)) {
+        if (prop.ownerId === p.id) {
+          const t = BOARD_TILES[prop.tileId];
+          propVal += (t?.price ?? 0) + prop.level * (t?.buildCost ?? 0);
+        }
+      }
+      const total = p.cash + propVal;
+      if (total > highestAssets) {
+        highestAssets = total;
+        leaderId = p.id;
+        tieCount = 1;
+      } else if (total === highestAssets) {
+        tieCount += 1;
+      }
+    }
+    if (tieCount > 1) {
+      leaderId = null;
     }
 
     // Update 4-player asset cards
@@ -364,6 +555,7 @@ export class GameHud {
 
       const aiProfile = getAiPersonalityById(player.aiPersonalityId);
       const roleLabel = player.control === 'human' ? '人类' : `AI·${aiProfile.tag}`;
+      const crownHtml = leaderId === player.id ? LEADER_CROWN_SVG : '';
 
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -375,7 +567,7 @@ export class GameHud {
         <span class="roster-swatch" style="background: ${player.preset.color}"></span>
         <span class="roster-info">
           <span class="roster-name-row">
-            <span class="roster-name">${player.preset.name}</span>
+            <span class="roster-name">${player.preset.name}${crownHtml}</span>
             <span class="roster-role-chip">${roleLabel}</span>
           </span>
           <span class="roster-meta-row">
@@ -402,12 +594,17 @@ export class GameHud {
       )
       .join('');
 
+    if (this.mobileDrawerOpen) {
+      this.renderMobileDrawer();
+    }
+
     // Update Roll Dice main CTA button state
     const activePlayer = snapshot.players.find((p) => p.id === snapshot.activePlayerId);
     const isHumanWaiting =
       snapshot.phase === 'waiting_roll' && activePlayer?.control === 'human' && !activePlayer.bankrupt;
 
     this.rollBtn.disabled = !isHumanWaiting;
+    this.rollBtn.classList.toggle('is-ready-pulse', isHumanWaiting);
     if (snapshot.phase === 'game_over') {
       this.rollBtn.textContent = '已结算';
     } else if (isHumanWaiting) {
@@ -422,12 +619,10 @@ export class GameHud {
       this.rollBtn.textContent = '结算中…';
     }
 
-    // Refresh open tile inspector if visible
     if (this.inspectedTile) {
       this.showTile(this.inspectedTile);
     }
 
-    // Show Game Over ranking modal automatically when game ends
     if (snapshot.phase === 'game_over' && snapshot.rankings) {
       this.showRankingsModal(snapshot.rankings);
     }
@@ -479,6 +674,37 @@ export class GameHud {
           </div>
         `;
       }
+    }
+
+    // Same-region city ownership overview strip for strategic awareness
+    let regionStripHtml = '';
+    if (tile.type === 'city' && tile.regionId) {
+      const siblings = BOARD_TILES.filter((t) => t.regionId === tile.regionId);
+      const chips = siblings
+        .map((sib) => {
+          const sibProp = this.latestSnapshot?.properties[sib.id];
+          const sibOwner =
+            sibProp && sibProp.ownerId !== null
+              ? this.latestSnapshot?.players.find((p) => p.id === sibProp.ownerId)
+              : undefined;
+          const dotStyle = sibOwner
+            ? `background: ${sibOwner.preset.color}; border-color: ${sibOwner.preset.color};`
+            : `background: transparent; border-color: #bfa98b;`;
+          const isCurrent = sib.id === tile.id ? ' is-self' : '';
+          return `
+            <span class="tile-region-chip${isCurrent}">
+              <span class="tile-region-dot" style="${dotStyle}"></span>
+              <span>${sib.name}</span>
+            </span>
+          `;
+        })
+        .join('');
+      regionStripHtml = `
+        <div class="tile-region-strip">
+          <span class="tile-region-label">同区板块</span>
+          <div class="tile-region-chips">${chips}</div>
+        </div>
+      `;
     }
 
     let detailsHtml = '';
@@ -535,6 +761,7 @@ export class GameHud {
         </div>
         ${ownerBadgeHtml}
         <p class="tile-inspector-desc">${tile.description}</p>
+        ${regionStripHtml}
         ${detailsHtml}
       </div>
     `;
@@ -549,38 +776,79 @@ export class GameHud {
     this.tileCardEl.classList.remove('is-hidden');
   }
 
+  /**
+   * Physical collector Title Deed modal with gold inner border, full 4-tier toll ladder,
+   * ROI payback hint, and before/after balance preview.
+   */
   public showDecisionModal(decision: PendingDecision): Promise<boolean> {
     return new Promise((resolve) => {
       const player = this.latestSnapshot?.players.find((p) => p.id === decision.playerId);
       const isBuy = decision.kind === 'buy';
-      const title = isBuy ? `购买 ${decision.tile.name}` : `升级 ${decision.tile.name}`;
+      const title = isBuy ? `购置地契 · ${decision.tile.name}` : `建筑升级 · ${decision.tile.name}`;
       const nextTierLabel =
         decision.nextLevel !== undefined ? LEVEL_LABELS[decision.nextLevel] : '';
       const actionLabel = isBuy
-        ? `购入（¥${decision.cost.toLocaleString('en-US')}）`
+        ? `签约购入（¥${decision.cost.toLocaleString('en-US')}）`
         : `建起${nextTierLabel}（¥${decision.cost.toLocaleString('en-US')}）`;
 
       const currentCash = player?.cash ?? 0;
       const afterCash = Math.max(0, currentCash - decision.cost);
+      const targetLv = isBuy ? 0 : (decision.nextLevel ?? 1);
 
-      let tollPreview = '';
+      let deedLadderHtml = '';
       if (decision.tile.type === 'city' && decision.tile.tolls) {
-        const targetLv = isBuy ? 0 : (decision.nextLevel ?? 1);
-        tollPreview = `建成后每次收取过路费 ¥${decision.tile.tolls[targetLv].toLocaleString('en-US')}`;
+        const targetToll = decision.tile.tolls[targetLv];
+        const paybackTrips = targetToll > 0 ? Math.max(1, Math.ceil(decision.cost / targetToll)) : 1;
+        const names = ['空地', '1级小屋', '2级洋房', '3级酒店'];
+        const cells = decision.tile.tolls
+          .map((t, idx) => {
+            const cls = idx === targetLv ? ' is-target' : idx < targetLv ? ' is-passed' : '';
+            return `
+              <div class="deed-tier-cell${cls}">
+                <span>${names[idx]}</span>
+                <strong>¥${t.toLocaleString('en-US')}</strong>
+              </div>
+            `;
+          })
+          .join('');
+        deedLadderHtml = `
+          <div class="deed-ladder">${cells}</div>
+          <div class="modal-highlight deed-roi-row">
+            <span>本次生效过路费 <strong>¥${targetToll.toLocaleString('en-US')}</strong></span>
+            <span class="deed-roi-chip">约 ${paybackTrips} 次过路费回本</span>
+          </div>
+        `;
       } else if (decision.tile.type === 'hub') {
-        tollPreview = '集齐 1~4 座交通枢纽，过路费依次为 ¥300 / ¥600 / ¥1,200 / ¥2,400';
+        const ownedHubs = Object.values(this.latestSnapshot?.properties ?? {}).filter(
+          (p) => p.ownerId === decision.playerId && BOARD_TILES[p.tileId]?.type === 'hub'
+        ).length;
+        const nextHubCount = Math.min(4, ownedHubs + 1);
+        const hubTolls = [0, 300, 600, 1200, 2400];
+        deedLadderHtml = `
+          <div class="modal-highlight deed-roi-row">
+            <span>购入后共持 ${nextHubCount} 座枢纽</span>
+            <span class="deed-roi-chip">联营过路费 ¥${hubTolls[nextHubCount].toLocaleString('en-US')}</span>
+          </div>
+        `;
       }
 
+      const sealText = decision.tile.regionName ? decision.tile.regionName.slice(0, 2) : '枢纽';
+
       this.modalBackdropEl.innerHTML = `
-        <div class="hud-card modal-card">
+        <div class="hud-card modal-card modal-deed-card">
           <div class="modal-banner" style="background: ${decision.tile.accentColor}">
-            <span>${isBuy ? '地产购置' : '建筑升级'} · ${player?.preset.name ?? ''}</span>
+            <span>${isBuy ? '中国之旅地契' : '地标营建令'} · ${player?.preset.name ?? ''}</span>
             <span>余额 ¥${currentCash.toLocaleString('en-US')} → ¥${afterCash.toLocaleString('en-US')}</span>
           </div>
-          <div class="modal-body">
-            <h2 class="modal-title">${title}</h2>
-            <p class="modal-desc">${decision.tile.description}</p>
-            <div class="modal-highlight">${tollPreview}</div>
+          <div class="modal-body deed-body">
+            <div class="deed-title-row">
+              <div>
+                <h2 class="modal-title">${title}</h2>
+                <p class="modal-desc">${decision.tile.description}</p>
+              </div>
+              <span class="deed-seal" style="border-color: ${decision.tile.accentColor}; color: ${decision.tile.accentColor}">${sealText}</span>
+            </div>
+            ${deedLadderHtml}
             <div class="modal-actions">
               <button type="button" class="hud-btn" id="modal-cancel">暂不操作</button>
               <button type="button" class="hud-btn hud-btn-primary" id="modal-confirm">${actionLabel}</button>
@@ -609,6 +877,10 @@ export class GameHud {
     });
   }
 
+  /**
+   * Collector Chinese travel postcard event modal with 3D Y-axis card flip from card-back,
+   * postage stamp seal, and effect summary pill.
+   */
   public showEventCardModal(
     card: EventCard,
     player: PlayerState,
@@ -616,22 +888,41 @@ export class GameHud {
   ): Promise<void> {
     return new Promise((resolve) => {
       const isChance = card.deck === 'chance';
-      const bannerColor = isChance ? '#D48A5E' : '#9681BA';
-      const deckName = isChance ? '机会奇遇卡' : '旅途命运卡';
+      const bannerColor = isChance ? '#D48A5E' : '#8A78B0';
+      const deckName = isChance ? '机会奇遇明信片' : '旅途命运明信片';
+      const backEmblem = isChance ? '机' : '命';
 
       this.modalBackdropEl.innerHTML = `
-        <div class="hud-card modal-card modal-event-card">
-          <div class="modal-banner" style="background: ${bannerColor}">
-            <span>${deckName}</span>
-            <span>${player.preset.name}</span>
-          </div>
-          <div class="modal-body">
-            <h2 class="modal-title">${card.title}</h2>
-            <p class="modal-desc">${card.description}</p>
-            <div class="modal-actions">
-              <button type="button" class="hud-btn hud-btn-primary" id="modal-event-ok">
-                ${autoCloseMs !== null ? 'AI 即将执行…' : '收下并继续'}
-              </button>
+        <div class="event-flip-stage">
+          <div class="event-flip-inner">
+            <div class="event-card-face event-card-back" style="--deck-color: ${bannerColor}">
+              <div class="card-back-frame">
+                <span class="card-back-seal">${backEmblem}</span>
+                <span class="card-back-caption">中国之旅 · ${isChance ? '奇遇' : '命运'}</span>
+              </div>
+            </div>
+            <div class="hud-card modal-card modal-event-card event-card-face event-card-front">
+              <div class="modal-banner" style="background: ${bannerColor}">
+                <span>${deckName}</span>
+                <span>${player.preset.name}</span>
+              </div>
+              <div class="modal-body postcard-body">
+                <div class="postcard-head">
+                  <div>
+                    <span class="postcard-effect-pill" style="border-color: ${bannerColor}; color: ${bannerColor}">${card.badgeText}</span>
+                    <h2 class="modal-title">${card.title}</h2>
+                  </div>
+                  <div class="postcard-stamp" style="border-color: ${bannerColor}; color: ${bannerColor}">
+                    <span>${card.stamp}</span>
+                  </div>
+                </div>
+                <p class="modal-desc">${card.description}</p>
+                <div class="modal-actions">
+                  <button type="button" class="hud-btn hud-btn-primary" id="modal-event-ok">
+                    ${autoCloseMs !== null ? 'AI 即将执行…' : '收下并继续'}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -671,7 +962,10 @@ export class GameHud {
             <span class="ranking-num">#${entry.rank}</span>
             <span class="roster-swatch" style="background: ${entry.player.preset.color}"></span>
             <span class="ranking-name">
-              ${entry.player.preset.name}
+              <span class="ranking-name-top">
+                ${entry.player.preset.name}
+                ${entry.awardTag ? `<span class="ranking-award-tag">${entry.awardTag}</span>` : ''}
+              </span>
               <small>${entry.player.bankrupt ? '已破产' : `${entry.propertyCount} 处地产 · 现金 ¥${entry.player.cash.toLocaleString('en-US')}`}</small>
             </span>
             <strong class="ranking-total">¥${entry.totalAssets.toLocaleString('en-US')}</strong>
@@ -680,10 +974,21 @@ export class GameHud {
       )
       .join('');
 
+    // Restrained warm cream, champagne-gold, coral, and celadon paper confetti strips
+    const confettiColors = ['#DFB562', '#D87A74', '#67A688', '#76B2D1', '#F2D99B', '#E1876A'];
+    const confettiHtml = Array.from({ length: 24 }, (_, idx) => {
+      const left = ((idx * 4.3 + (idx % 3) * 1.9) % 96) + 2;
+      const delay = ((idx % 8) * 0.28).toFixed(2);
+      const dur = (2.8 + (idx % 5) * 0.45).toFixed(2);
+      const color = confettiColors[idx % confettiColors.length];
+      return `<span class="confetti-piece" style="left:${left}%;background:${color};animation-delay:${delay}s;animation-duration:${dur}s"></span>`;
+    }).join('');
+
     this.modalBackdropEl.innerHTML = `
+      <div class="modal-confetti-layer">${confettiHtml}</div>
       <div class="hud-card modal-card modal-rankings">
         <div class="modal-banner" style="background: #7c5c40">
-          <span>中国之旅 · 终局榜单</span>
+          <span>中国之旅 · 终局荣誉榜</span>
           <span>冠军：${champ.player.preset.name}</span>
         </div>
         <div class="modal-body">

@@ -5,7 +5,7 @@ import {
   getAiPersonalityById
 } from './aiProfiles';
 import { BOARD_TILES } from './boardData';
-import { drawEventCard } from './eventCards';
+import { drawEventCard, resetEventDecks } from './eventCards';
 import { soundEffects } from './soundEffects';
 import { clearGameRecord, saveGameRecord, type SavedGameRecord } from './storage';
 import {
@@ -29,6 +29,8 @@ const HUB_TOLLS = [0, 300, 600, 1200, 2400] as const;
 export interface GameEngineCallbacks {
   onStateChange: (snapshot: GameSnapshot) => void;
   onToast: (message: string) => void;
+  onTurnBanner?: (round: number, player: PlayerState) => void;
+  onSpeechBubble?: (playerId: number, quip: string) => void;
   onCashDelta?: (playerId: number, text: string, tone: 'gain' | 'loss' | 'neutral') => void;
   onRequestDecision: (decision: PendingDecision) => Promise<boolean>;
   onShowEventCard: (card: EventCard, player: PlayerState, autoCloseMs: number | null) => Promise<void>;
@@ -70,6 +72,8 @@ export class GameEngine {
     this.logs = [];
     this.nextLogId = 1;
     this.actedThisRound.clear();
+    resetEventDecks();
+    this.scene.setDestinationBeacon(null);
 
     // Draw unique non-repeating AI personalities from the 8-profile pool for all AI seats
     const aiCount = config.players.filter((p) => p.control === 'ai').length;
@@ -156,6 +160,7 @@ export class GameEngine {
   public abortGame(): void {
     this.sessionVersion += 1;
     this.phase = 'waiting_roll';
+    this.scene.setDestinationBeacon(null);
     clearGameRecord();
     this.scene.resetPieces(CHARACTER_PRESETS);
     this.scene.enterShowcasePreview();
@@ -252,6 +257,7 @@ export class GameEngine {
     }
 
     this.scene.setActivePlayer(player.id, true);
+    this.callbacks.onTurnBanner?.(this.round, player);
 
     // Handle Rest / Jail pause turns (skips action; properties remain toll-free)
     if (player.restTurns > 0) {
@@ -300,11 +306,16 @@ export class GameEngine {
     this.callbacks.onToast(rollMsg);
     this.pushLog(rollMsg, player.preset.color);
 
+    // Preview destination tile with a champagne-gold landing beacon
+    const destTileId = (player.tileId + rollValue) % BOARD_TILES.length;
+    this.scene.setDestinationBeacon(destTileId);
+
     // Move forward step-by-step (passing or landing on Start awards ¥2,000 salary)
     this.phase = 'moving';
     this.emitState();
 
     await this.movePlayerAndCheckSalary(player, rollValue, 1, true, version);
+    this.scene.setDestinationBeacon(null);
     if (this.isStale(version)) return;
 
     // Resolve the landed tile
@@ -340,6 +351,7 @@ export class GameEngine {
       if (awardStartSalary && direction === 1 && nextTileId === 0) {
         player.cash += START_SALARY;
         soundEffects.playSalary();
+        this.scene.spawnGoldSparklesAtTile(0, 18);
         this.callbacks.onCashDelta?.(player.id, `+¥${START_SALARY.toLocaleString('en-US')}`, 'gain');
         const msg = `${player.preset.name} 经过起点，领取旅费薪资 +¥${START_SALARY.toLocaleString('en-US')}`;
         this.pushLog(msg, player.preset.color);
@@ -386,7 +398,7 @@ export class GameEngine {
       this.pushLog(`${player.preset.name} 抽取${deckLabel}「${card.title}」`, player.preset.color);
       this.emitState();
 
-      const autoCloseMs = player.control === 'ai' ? Math.round(1350 / this.scene.getSpeedMultiplier()) : null;
+      const autoCloseMs = player.control === 'ai' ? Math.round(1600 / this.scene.getSpeedMultiplier()) : null;
       await this.callbacks.onShowEventCard(card, player, autoCloseMs);
       if (this.isStale(version)) return;
 
@@ -443,6 +455,9 @@ export class GameEngine {
         });
         wantsBuy = aiRes.accept;
         aiQuip = aiRes.quip;
+        if (aiQuip) {
+          this.callbacks.onSpeechBubble?.(player.id, aiQuip);
+        }
       }
 
       if (wantsBuy && player.cash >= tile.price) {
@@ -502,6 +517,9 @@ export class GameEngine {
           });
           wantsUpgrade = aiRes.accept;
           aiQuip = aiRes.quip;
+          if (aiQuip) {
+            this.callbacks.onSpeechBubble?.(player.id, aiQuip);
+          }
         }
 
         if (wantsUpgrade && player.cash >= tile.buildCost) {
@@ -509,6 +527,9 @@ export class GameEngine {
           prop.level = nextLevel;
           soundEffects.playUpgrade();
           this.scene.setTilePropertyVisual(tile.id, player.preset.color, nextLevel, true);
+          if (nextLevel === 3) {
+            this.scene.spawnGoldSparklesAtTile(tile.id, 20);
+          }
           this.callbacks.onCashDelta?.(player.id, `-¥${tile.buildCost.toLocaleString('en-US')}`, 'loss');
           const tierNames = ['', '1 级小屋', '2 级洋房', '3 级地标酒店'];
           const quipSuffix = aiQuip ? `：「${aiQuip}」` : '';
@@ -632,6 +653,53 @@ export class GameEngine {
       const msg = `${player.preset.name} 收到旅伴红包共 +¥${totalReceived.toLocaleString('en-US')}`;
       this.pushLog(msg, player.preset.color);
       this.callbacks.onToast(msg);
+      this.emitState();
+      return;
+    }
+
+    if (eff.kind === 'pay_each_other') {
+      const others = this.players.filter((other) => other.id !== player.id && !other.bankrupt);
+      for (const other of others) {
+        if (player.bankrupt) break;
+        this.chargePlayer(player, eff.amountEach, other);
+      }
+      const totalPaid = others.length * eff.amountEach;
+      const msg = `${player.preset.name} 豪爽请客早茶局，向每位旅伴各赠 ¥${eff.amountEach}（共 ¥${totalPaid.toLocaleString('en-US')}）`;
+      this.pushLog(msg, player.preset.color);
+      this.callbacks.onToast(msg);
+      this.emitState();
+      return;
+    }
+
+    if (eff.kind === 'free_upgrade') {
+      const candidates = Object.values(this.properties)
+        .filter((p) => {
+          const t = BOARD_TILES[p.tileId];
+          return p.ownerId === player.id && t?.type === 'city' && p.level < 3;
+        })
+        .sort((a, b) => (BOARD_TILES[b.tileId]?.price ?? 0) - (BOARD_TILES[a.tileId]?.price ?? 0));
+
+      if (candidates.length > 0) {
+        const target = candidates[0];
+        const nextLevel = (target.level + 1) as 1 | 2 | 3;
+        target.level = nextLevel;
+        const tile = BOARD_TILES[target.tileId];
+        soundEffects.playUpgrade();
+        this.scene.setTilePropertyVisual(tile.id, player.preset.color, nextLevel, true);
+        this.scene.spawnGoldSparklesAtTile(tile.id, 18);
+        this.callbacks.onCashDelta?.(player.id, `免费升 ${nextLevel} 级`, 'gain');
+        const msg = `${player.preset.name} 获得「${card.title}」，${tile.name} 免费直升 ${nextLevel} 级！`;
+        this.pushLog(msg, player.preset.color);
+        this.callbacks.onToast(msg);
+      } else {
+        const fallbackBonus = 1000;
+        player.cash += fallbackBonus;
+        soundEffects.playSalary();
+        this.callbacks.onCashDelta?.(player.id, `+¥${fallbackBonus.toLocaleString('en-US')}`, 'gain');
+        const msg = `${player.preset.name} 暂无可升级城市，折算领取补贴 +¥${fallbackBonus.toLocaleString('en-US')}`;
+        this.pushLog(msg, player.preset.color);
+        this.callbacks.onToast(msg);
+      }
       this.emitState();
       return;
     }
@@ -793,16 +861,26 @@ export class GameEngine {
 
   private finishGame(): void {
     this.phase = 'game_over';
+    this.scene.setDestinationBeacon(null);
     clearGameRecord();
     soundEffects.playVictory();
+
+    const buildLevelTotals = new Map<number, number>();
+    const hubTotals = new Map<number, number>();
 
     const rawRankings: PlayerRankingEntry[] = this.players.map((player) => {
       const owned = Object.values(this.properties).filter((p) => p.ownerId === player.id);
       let propValue = 0;
+      let buildSum = 0;
+      let hubSum = 0;
       for (const p of owned) {
         const tile = BOARD_TILES[p.tileId];
         propValue += (tile.price ?? 0) + p.level * (tile.buildCost ?? 0);
+        buildSum += p.level;
+        if (tile.type === 'hub') hubSum += 1;
       }
+      buildLevelTotals.set(player.id, buildSum);
+      hubTotals.set(player.id, hubSum);
       return {
         player: { ...player },
         propertyCount: owned.length,
@@ -816,6 +894,47 @@ export class GameEngine {
       if (a.player.bankrupt !== b.player.bankrupt) return a.player.bankrupt ? 1 : -1;
       return b.totalAssets - a.totalAssets;
     });
+
+    // Assign fun unique superlative medals to standout players
+    const alive = rawRankings.filter((e) => !e.player.bankrupt);
+    const assigned = new Set<number>();
+    if (alive[0]) {
+      alive[0].awardTag = '头号大富翁';
+      assigned.add(alive[0].player.id);
+    }
+
+    const bestBuilder = [...alive]
+      .filter((e) => !assigned.has(e.player.id) && (buildLevelTotals.get(e.player.id) ?? 0) >= 2)
+      .sort((a, b) => (buildLevelTotals.get(b.player.id) ?? 0) - (buildLevelTotals.get(a.player.id) ?? 0))[0];
+    if (bestBuilder) {
+      bestBuilder.awardTag = '基建之王';
+      assigned.add(bestBuilder.player.id);
+    }
+
+    const bestHub = [...alive]
+      .filter((e) => !assigned.has(e.player.id) && (hubTotals.get(e.player.id) ?? 0) >= 2)
+      .sort((a, b) => (hubTotals.get(b.player.id) ?? 0) - (hubTotals.get(a.player.id) ?? 0))[0];
+    if (bestHub) {
+      bestHub.awardTag = '交通霸主';
+      assigned.add(bestHub.player.id);
+    }
+
+    const bestCash = [...alive]
+      .filter((e) => !assigned.has(e.player.id))
+      .sort((a, b) => b.player.cash - a.player.cash)[0];
+    if (bestCash) {
+      bestCash.awardTag = '现金掌柜';
+      assigned.add(bestCash.player.id);
+    }
+
+    const bestEstate = [...alive]
+      .filter((e) => !assigned.has(e.player.id) && e.propertyCount > 0)
+      .sort((a, b) => b.propertyCount - a.propertyCount)[0];
+    if (bestEstate) {
+      bestEstate.awardTag = '文旅地主';
+      assigned.add(bestEstate.player.id);
+    }
+
     rawRankings.forEach((entry, i) => {
       entry.rank = i + 1;
     });

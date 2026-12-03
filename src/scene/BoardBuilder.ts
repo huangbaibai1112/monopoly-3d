@@ -42,6 +42,15 @@ const START_BORDER_COLOR = 0xdcb97a;
 const HOVER_BORDER_COLOR = 0xd8a66e;
 const SELECTED_BORDER_COLOR = 0xc97b4b;
 
+interface GoldSparkle {
+  mesh: THREE.Mesh;
+  material: THREE.MeshBasicMaterial;
+  velocity: THREE.Vector3;
+  spin: THREE.Vector3;
+  elapsed: number;
+  duration: number;
+}
+
 export class BoardBuilder {
   public readonly group = new THREE.Group();
   public readonly diorama: CenterDiorama;
@@ -51,6 +60,12 @@ export class BoardBuilder {
   private selectedTileId: number | null = null;
   private hoveredTileId: number | null = null;
 
+  private readonly destBeaconGroup = new THREE.Group();
+  private readonly destRingMat: THREE.MeshBasicMaterial;
+  private readonly destOuterRing: THREE.Mesh;
+  private destBeaconTileId: number | null = null;
+  private readonly goldSparkles: GoldSparkle[] = [];
+
   constructor(maxAnisotropy = 8) {
     this.group.name = 'MonopolyBoard';
     this.buildTabletopSurface(maxAnisotropy);
@@ -59,6 +74,34 @@ export class BoardBuilder {
     this.diorama = new CenterDiorama(maxAnisotropy);
     this.diorama.group.position.y = BOARD_METRICS.boardBaseHeight * 0.5;
     this.group.add(this.diorama.group);
+
+    // Champagne-gold destination landing beacon (restrained warm collector glow)
+    this.destRingMat = new THREE.MeshBasicMaterial({
+      color: 0xdcb464,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.56, 36), this.destRingMat);
+    innerRing.rotation.x = -Math.PI / 2;
+    this.destBeaconGroup.add(innerRing);
+
+    this.destOuterRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.62, 0.72, 36),
+      new THREE.MeshBasicMaterial({
+        color: 0xe8c982,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      })
+    );
+    this.destOuterRing.rotation.x = -Math.PI / 2;
+    this.destBeaconGroup.add(this.destOuterRing);
+
+    this.destBeaconGroup.visible = false;
+    this.group.add(this.destBeaconGroup);
   }
 
   private buildTabletopSurface(maxAnisotropy: number): void {
@@ -592,9 +635,107 @@ export class BoardBuilder {
     }
   }
 
+  public setDestinationBeacon(tileId: number | null): void {
+    this.destBeaconTileId = tileId;
+    if (tileId === null) {
+      this.destBeaconGroup.visible = false;
+      return;
+    }
+    const rec = this.tiles.get(tileId);
+    if (!rec) {
+      this.destBeaconGroup.visible = false;
+      return;
+    }
+    this.destBeaconGroup.position.set(rec.worldCenter.x, rec.worldCenter.y + 0.025, rec.worldCenter.z);
+    this.destBeaconGroup.visible = true;
+  }
+
+  /**
+   * Emits a restrained shower of warm champagne-gold foil diamonds over a tile
+   * (used for Start ¥2,000 salary and Level 3 Landmark Hotel completion).
+   */
+  public spawnGoldSparkles(tileId: number, count = 16): void {
+    const rec = this.tiles.get(tileId);
+    if (!rec) return;
+
+    const palette = [0xe4be6c, 0xf5dc99, 0xd4a44c, 0xfbf0cc];
+    const foilGeo = new THREE.PlaneGeometry(0.11, 0.11);
+
+    for (let i = 0; i < count; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: palette[i % palette.length],
+        transparent: true,
+        opacity: 0.92,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const mesh = new THREE.Mesh(foilGeo, mat);
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const spread = 0.25 + Math.random() * 0.45;
+      mesh.position.set(
+        rec.worldCenter.x + Math.cos(angle) * spread * 0.5,
+        rec.worldCenter.y + 0.35 + Math.random() * 0.35,
+        rec.worldCenter.z + Math.sin(angle) * spread * 0.5
+      );
+      mesh.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      this.group.add(mesh);
+
+      this.goldSparkles.push({
+        mesh,
+        material: mat,
+        velocity: new THREE.Vector3(
+          Math.cos(angle) * (0.45 + Math.random() * 0.65),
+          1.35 + Math.random() * 1.15,
+          Math.sin(angle) * (0.45 + Math.random() * 0.65)
+        ),
+        spin: new THREE.Vector3(
+          (Math.random() - 0.5) * 6,
+          (Math.random() - 0.5) * 7,
+          (Math.random() - 0.5) * 6
+        ),
+        elapsed: 0,
+        duration: 0.9 + Math.random() * 0.45
+      });
+    }
+  }
+
   public update(deltaTime: number, elapsedTime: number, timeScale = 1): void {
     this.diorama.update(elapsedTime);
     this.propertyVisuals.update(deltaTime, timeScale);
+
+    // Pulse champagne-gold destination landing beacon
+    if (this.destBeaconGroup.visible && this.destBeaconTileId !== null) {
+      const pulse = 1 + Math.sin(elapsedTime * 5.2) * 0.09;
+      this.destBeaconGroup.scale.setScalar(pulse);
+      this.destRingMat.opacity = 0.62 + Math.sin(elapsedTime * 5.2) * 0.22;
+      const outerWave = 1 + ((elapsedTime * 1.1) % 1) * 0.48;
+      this.destOuterRing.scale.setScalar(outerWave);
+      const outerMat = this.destOuterRing.material as THREE.MeshBasicMaterial;
+      outerMat.opacity = 0.42 * (1 - ((elapsedTime * 1.1) % 1));
+    }
+
+    // Animate champagne-gold foil sparkle bursts
+    const dt = deltaTime * timeScale;
+    for (let i = this.goldSparkles.length - 1; i >= 0; i--) {
+      const sp = this.goldSparkles[i];
+      sp.elapsed += dt;
+      const u = Math.min(1, sp.elapsed / sp.duration);
+
+      sp.mesh.position.addScaledVector(sp.velocity, dt);
+      sp.velocity.y -= 2.9 * dt;
+      sp.velocity.x *= 0.98;
+      sp.velocity.z *= 0.98;
+      sp.mesh.rotation.x += sp.spin.x * dt;
+      sp.mesh.rotation.y += sp.spin.y * dt;
+      sp.mesh.rotation.z += sp.spin.z * dt;
+      sp.material.opacity = u < 0.65 ? 0.92 : 0.92 * (1 - (u - 0.65) / 0.35);
+
+      if (u >= 1) {
+        this.group.remove(sp.mesh);
+        sp.material.dispose();
+        this.goldSparkles.splice(i, 1);
+      }
+    }
 
     const lerpFactor = Math.min(1, deltaTime * 13);
     for (const rec of this.tiles.values()) {
