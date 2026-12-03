@@ -473,8 +473,8 @@ export class BoardBuilder {
     let ox = 0;
     let oz = 0;
     const isCorner = rec.data.isCorner;
-    const dx = isCorner ? 0.56 : 0.41;
-    const dz = isCorner ? 0.56 : 0.48;
+    const dx = isCorner ? 0.62 : 0.44;
+    const dz = isCorner ? 0.62 : 0.5;
 
     if (countOnTile <= 1) {
       ox = 0;

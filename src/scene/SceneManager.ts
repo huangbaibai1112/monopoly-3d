@@ -193,29 +193,39 @@ export class SceneManager {
   private getOverviewPose(): CameraPose {
     const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
     if (aspect < 0.85) {
+      // Mobile portrait: shift lookAt slightly south (+Z) so the 3D board sits comfortably
+      // in the upper 62% viewport above the bottom roster & control bar
       return {
-        position: new THREE.Vector3(17.5, 31.0, 26.0),
-        lookAt: this.defaultTarget.clone()
+        position: new THREE.Vector3(18.0, 32.8, 28.4),
+        lookAt: new THREE.Vector3(0.2, 0.0, 2.5)
       };
     }
+    // Desktop: shift lookAt slightly right so the full board centers cleanly left of the roster sidebar
     return {
-      position: new THREE.Vector3(12.6, 19.2, 18.8),
-      lookAt: this.defaultTarget.clone()
+      position: new THREE.Vector3(13.6, 20.6, 19.6),
+      lookAt: new THREE.Vector3(1.5, 0.25, -0.3)
     };
   }
 
   private getDiceRollCameraPose(): CameraPose {
     const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
-    const scale = aspect < 0.85 ? 1.25 : 1.0;
+    if (aspect < 0.85) {
+      return {
+        position: new THREE.Vector3(6.6, 21.0, 20.4),
+        lookAt: new THREE.Vector3(1.3, 0.5, 3.8)
+      };
+    }
+    // Elevated framing keeps both the celadon sea die landing and the Start corner fully visible
     return {
-      position: new THREE.Vector3(4.2 * scale, 13.8 * scale, 13.2 * scale),
-      lookAt: new THREE.Vector3(1.1, 0.85, 2.5)
+      position: new THREE.Vector3(5.8, 16.6, 15.8),
+      lookAt: new THREE.Vector3(1.9, 0.7, 2.1)
     };
   }
 
   private computeTurnCameraPose(tileId: number, focusPoint?: THREE.Vector3): CameraPose {
     const aspect = Math.max(1, this.container.clientWidth) / Math.max(1, this.container.clientHeight);
-    const portraitScale = aspect < 0.85 ? 1.32 : 1.0;
+    const isPortrait = aspect < 0.85;
+    const portraitScale = isPortrait ? 1.36 : 1.0;
 
     const tileCenter = focusPoint ? focusPoint.clone() : this.board.getTileWorldPosition(tileId);
     const outward = this.board.getTileOutwardNormal(tileId);
@@ -225,14 +235,27 @@ export class SceneManager {
       .clone()
       .multiplyScalar(0.66)
       .add(new THREE.Vector3(0, 0.35, 0).multiplyScalar(0.34))
-      .addScaledVector(forward, 1.35);
+      .addScaledVector(forward, 1.25);
     lookAt.y = 0.65;
 
     const position = lookAt
       .clone()
-      .addScaledVector(outward, 11.4 * portraitScale)
-      .addScaledVector(forward, -2.0 * portraitScale)
-      .add(new THREE.Vector3(0, 10.2 * portraitScale, 0));
+      .addScaledVector(outward, 11.8 * portraitScale)
+      .addScaledVector(forward, -1.8 * portraitScale)
+      .add(new THREE.Vector3(0, 10.6 * portraitScale, 0));
+
+    // Compensate for UI HUD safe areas so the active animal stays in unobstructed visual center
+    if (isPortrait) {
+      // Push board upward on mobile portrait to clear the bottom roster & controls
+      lookAt.addScaledVector(outward, 2.2);
+      position.addScaledVector(outward, 2.2);
+    } else {
+      // Shift lookAt slightly toward camera-right so active player sits left-of-sidebar on desktop
+      const viewDir = lookAt.clone().sub(position).setY(0).normalize();
+      const camRight = new THREE.Vector3().crossVectors(viewDir, new THREE.Vector3(0, 1, 0)).normalize();
+      lookAt.addScaledVector(camRight, 1.35);
+      position.addScaledVector(camRight, 1.35);
+    }
 
     return { position, lookAt };
   }

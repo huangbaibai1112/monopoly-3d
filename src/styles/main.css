@@ -390,13 +390,29 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Bottom-right action controls */
+/* Compact top-left utility bar (desktop) so bottom-right stays unobstructed */
+.hud-utility-bar {
+  position: absolute;
+  top: 90px;
+  left: 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.hud-btn-util {
+  padding: 7px 11px;
+  font-size: 12px;
+  border-radius: 8px;
+}
+
+/* Bottom-right dedicated hero Roll CTA */
 .hud-controls {
   position: absolute;
   right: 18px;
   bottom: 18px;
   display: flex;
-  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 8px;
   pointer-events: auto;
@@ -450,6 +466,23 @@ body {
   border-color: var(--walnut-primary);
   color: #fbf7f0;
   padding: 10px 22px;
+}
+
+.hud-roll-cta {
+  padding: 13px 30px;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  border-radius: 12px;
+  border: 1.5px solid rgba(223, 185, 112, 0.72);
+  box-shadow:
+    0 12px 28px rgba(92, 66, 40, 0.24),
+    0 0 0 3px rgba(223, 185, 112, 0.16);
+}
+
+.hud-roll-cta:disabled {
+  border-color: rgba(124, 92, 64, 0.45);
+  box-shadow: var(--shadow-soft);
 }
 
 .hud-btn-primary:hover:not(:disabled) {
@@ -823,28 +856,35 @@ body {
     font-size: 11px;
   }
 
-  .hud-controls {
+  .hud-utility-bar {
+    top: auto;
     left: 10px;
-    right: 10px;
+    right: 122px;
     bottom: 10px;
-    justify-content: space-between;
-    gap: 6px;
+    gap: 5px;
   }
 
-  .hud-btn {
-    padding: 9px 4px;
-    font-size: 11px;
+  .hud-btn-util {
     flex: 1;
+    padding: 9px 2px;
+    font-size: 11px;
     text-align: center;
   }
 
-  .hud-btn-compact {
-    flex: 0.72;
+  .hud-controls {
+    left: auto;
+    right: 10px;
+    bottom: 10px;
+    width: 106px;
   }
 
-  .hud-btn-primary {
-    flex: 1.55;
-    padding: 9px 8px;
+  .hud-roll-cta {
+    width: 100%;
+    padding: 9px 6px;
+    font-size: 12.5px;
+    letter-spacing: 0.04em;
+    border-radius: 10px;
+    text-align: center;
   }
 
   .tile-inspector {
@@ -855,12 +895,12 @@ body {
   }
 }
 
-/* Gameplay HUD wrapper with smooth fade transition */
+/* Gameplay HUD wrapper with crisp snappy transition */
 .hud-gameplay-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  transition: opacity 0.32s ease;
+  transition: opacity 0.14s ease;
 }
 
 .hud-gameplay-layer.is-hidden {
@@ -869,7 +909,7 @@ body {
   visibility: hidden;
 }
 
-/* Title Screen & Setup Card floating over rotating 3D board preview */
+/* Title Screen & Setup Card floating over crystal-clear rotating 3D board preview */
 .overlay-screen-root {
   position: absolute;
   inset: 0;
@@ -877,11 +917,10 @@ body {
   align-items: center;
   justify-content: center;
   padding: 20px;
-  background: radial-gradient(circle at center, rgba(247, 242, 234, 0.22), rgba(242, 234, 222, 0.56));
-  backdrop-filter: blur(2.5px);
+  background: radial-gradient(circle at center, rgba(244, 236, 224, 0.04), rgba(235, 224, 208, 0.28));
   pointer-events: auto;
   z-index: 40;
-  transition: opacity 0.3s ease;
+  transition: opacity 0.2s ease;
 }
 
 .overlay-screen-root.is-hidden {
@@ -895,10 +934,11 @@ body {
   max-width: 100%;
   padding: 30px 30px 26px;
   text-align: center;
-  background: rgba(253, 250, 244, 0.92);
-  border: 1.5px solid rgba(197, 161, 103, 0.52);
-  box-shadow: 0 22px 54px rgba(88, 66, 42, 0.16), 0 4px 14px rgba(88, 66, 42, 0.08);
-  animation: modal-pop 0.34s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+  background: rgba(253, 250, 244, 0.9);
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(197, 161, 103, 0.54);
+  box-shadow: 0 22px 54px rgba(88, 66, 42, 0.18), 0 4px 14px rgba(88, 66, 42, 0.08);
+  animation: modal-pop 0.28s cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
 }
 
 .title-ornament-row {

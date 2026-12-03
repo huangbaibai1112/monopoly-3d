@@ -130,13 +130,13 @@ export class GameHud {
     rightSidebar.append(rosterCard, logCard);
     this.gameplayLayerEl.appendChild(rightSidebar);
 
-    // 4. Bottom-right Action Controls
-    const actionDock = document.createElement('div');
-    actionDock.className = 'hud-controls';
+    // 4a. Compact Utility Toolbar (top-left under brand card on desktop, bottom-left on mobile)
+    const utilityBar = document.createElement('div');
+    utilityBar.className = 'hud-utility-bar';
 
     this.muteBtn = document.createElement('button');
     this.muteBtn.type = 'button';
-    this.muteBtn.className = `hud-btn hud-btn-compact${soundEffects.isMuted() ? ' is-active' : ''}`;
+    this.muteBtn.className = `hud-btn hud-btn-util${soundEffects.isMuted() ? ' is-active' : ''}`;
     this.muteBtn.textContent = soundEffects.isMuted() ? '静音' : '音效';
     this.muteBtn.title = '切换音效静音开关';
     this.muteBtn.addEventListener('click', () => {
@@ -148,7 +148,7 @@ export class GameHud {
 
     this.speedBtn = document.createElement('button');
     this.speedBtn.type = 'button';
-    this.speedBtn.className = 'hud-btn hud-btn-compact';
+    this.speedBtn.className = 'hud-btn hud-btn-util';
     this.speedBtn.textContent = '1x';
     this.speedBtn.addEventListener('click', () => {
       soundEffects.playClick();
@@ -159,7 +159,7 @@ export class GameHud {
 
     const overviewBtn = document.createElement('button');
     overviewBtn.type = 'button';
-    overviewBtn.className = 'hud-btn';
+    overviewBtn.className = 'hud-btn hud-btn-util';
     overviewBtn.textContent = '全景';
     overviewBtn.addEventListener('click', () => {
       soundEffects.playClick();
@@ -168,7 +168,7 @@ export class GameHud {
 
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
-    resetBtn.className = 'hud-btn';
+    resetBtn.className = 'hud-btn hud-btn-util';
     resetBtn.textContent = '复位';
     resetBtn.title = '回到当前玩家回合视角';
     resetBtn.addEventListener('click', () => {
@@ -178,7 +178,7 @@ export class GameHud {
 
     const endBtn = document.createElement('button');
     endBtn.type = 'button';
-    endBtn.className = 'hud-btn';
+    endBtn.className = 'hud-btn hud-btn-util';
     endBtn.textContent = '结束';
     endBtn.title = '主动结束本局并清空本地存档';
     endBtn.addEventListener('click', () => {
@@ -186,13 +186,20 @@ export class GameHud {
       this.showEndGameConfirmModal();
     });
 
+    utilityBar.append(this.muteBtn, this.speedBtn, overviewBtn, resetBtn, endBtn);
+    this.gameplayLayerEl.appendChild(utilityBar);
+
+    // 4b. Dedicated Bottom-right Hero Roll CTA (keeps Start/Harbin corner unobstructed)
+    const actionDock = document.createElement('div');
+    actionDock.className = 'hud-controls';
+
     this.rollBtn = document.createElement('button');
     this.rollBtn.type = 'button';
-    this.rollBtn.className = 'hud-btn hud-btn-primary';
+    this.rollBtn.className = 'hud-btn hud-btn-primary hud-roll-cta';
     this.rollBtn.textContent = '掷骰子';
     this.rollBtn.addEventListener('click', () => this.handlers.onRollDice());
 
-    actionDock.append(this.muteBtn, this.speedBtn, overviewBtn, resetBtn, endBtn, this.rollBtn);
+    actionDock.append(this.rollBtn);
     this.gameplayLayerEl.appendChild(actionDock);
 
     // 5. Floating Tile Details Card

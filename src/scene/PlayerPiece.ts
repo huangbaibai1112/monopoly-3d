@@ -92,8 +92,8 @@ export class PlayerPiece {
     this.avatarHolder.add(avatar);
     this.bodyPivot.add(this.avatarHolder);
 
-    // Refined miniature chess figurine scale for clean 2x2 tile occupancy
-    this.group.scale.setScalar(0.86);
+    // Collector blind-box figurine scale with crisp readability across overview and turn views
+    this.group.scale.setScalar(0.98);
   }
 
   private buildPedestal(): void {
