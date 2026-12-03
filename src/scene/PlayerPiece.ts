@@ -137,27 +137,34 @@ export class PlayerPiece {
   public async tryLoadExternalModel(glbPath = this.preset.glbPath): Promise<boolean> {
     try {
       const loaded = await loadCharacterModel(glbPath);
-      const box = new THREE.Box3().setFromObject(loaded);
+      const wrapper = new THREE.Group();
+      wrapper.add(loaded);
+
+      if (this.preset.modelYawOffset) {
+        loaded.rotation.y = this.preset.modelYawOffset;
+      }
+      wrapper.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(wrapper);
       const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
       box.getSize(size);
-      box.getCenter(center);
 
       const maxDim = Math.max(size.x, size.y, size.z, 0.001);
-      const targetHeight = 1.02;
+      const targetHeight = 1.08;
       const scale = targetHeight / maxDim;
-      loaded.scale.setScalar(scale);
+      wrapper.scale.setScalar(scale);
+      wrapper.updateMatrixWorld(true);
 
       // Re-measure scaled bounding box to seat bottom flush on pedestal
-      const scaledBox = new THREE.Box3().setFromObject(loaded);
+      const scaledBox = new THREE.Box3().setFromObject(wrapper);
       const scaledCenter = new THREE.Vector3();
       scaledBox.getCenter(scaledCenter);
-      loaded.position.x -= scaledCenter.x;
-      loaded.position.z -= scaledCenter.z;
-      loaded.position.y -= scaledBox.min.y;
+      wrapper.position.x -= scaledCenter.x;
+      wrapper.position.z -= scaledCenter.z;
+      wrapper.position.y -= scaledBox.min.y;
 
       this.avatarHolder.clear();
-      this.avatarHolder.add(loaded);
+      this.avatarHolder.add(wrapper);
       return true;
     } catch {
       return false;

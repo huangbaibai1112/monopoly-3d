@@ -1,4 +1,4 @@
-import { AI_PERSONALITIES } from '../game/aiProfiles';
+import { AI_PERSONALITY_POOL } from '../game/aiProfiles';
 import { soundEffects } from '../game/soundEffects';
 import type { SavedGameRecord } from '../game/storage';
 import {
@@ -68,7 +68,7 @@ export class OverlayScreens {
           </div>
           <div class="cover-feature">
             <strong>1–4 人自由组局</strong>
-            <span>支持热座与四套性格 AI</span>
+            <span>每局随机抽取不重复 AI 性格</span>
           </div>
           <div class="cover-feature">
             <strong>3D 骰子与地标</strong>
@@ -134,7 +134,6 @@ export class OverlayScreens {
       .slice(0, this.playerCount)
       .map((slot, idx) => {
         const preset = CHARACTER_PRESETS.find((c) => c.id === slot.presetId) ?? CHARACTER_PRESETS[idx];
-        const aiTag = AI_PERSONALITIES[preset.kind].tag;
         const animalOptions = CHARACTER_PRESETS.map(
           (c) =>
             `<option value="${c.id}"${c.id === slot.presetId ? ' selected' : ''}>${c.name}</option>`
@@ -149,7 +148,7 @@ export class OverlayScreens {
             </select>
             <div class="setup-role-toggle">
               <button type="button" class="role-pill${slot.control === 'human' ? ' is-selected' : ''}" data-slot="${idx}" data-role="human">人类</button>
-              <button type="button" class="role-pill${slot.control === 'ai' ? ' is-selected' : ''}" data-slot="${idx}" data-role="ai">AI·${aiTag}</button>
+              <button type="button" class="role-pill${slot.control === 'ai' ? ' is-selected' : ''}" data-slot="${idx}" data-role="ai">AI·随机性格</button>
             </div>
           </div>
         `;
@@ -161,7 +160,7 @@ export class OverlayScreens {
         <div class="setup-header">
           <div>
             <h2 class="setup-title">开局配置</h2>
-            <p class="setup-desc">初始旅费 ¥15,000 · 所有存活旅人各行动一次计 1 完整回合</p>
+            <p class="setup-desc">初始旅费 ¥15,000 · 每局从 ${AI_PERSONALITY_POOL.length} 套 AI 性格中随机抽取不重复流派</p>
           </div>
         </div>
 

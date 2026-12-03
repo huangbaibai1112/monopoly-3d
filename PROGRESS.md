@@ -27,6 +27,11 @@
 - [x] 实现 `localStorage` 自动存档、主动结束清空记录、Web Audio 轻量音效与静音开关
 
 ## 最近变更记录
+- **真实 3D 动物棋子轻量化接入 & 8 套随机不重复 AI 性格池**：
+  - 3D 资产极限瘦身（压缩率 99.1%）：使用 `@gltf-transform` + `meshoptimizer` + `sharp` 对 `public/models/` 中 4 个约 200 万面、4K 贴图的原始模型进行 UV 无损减面、1024px WebP 贴图压缩与 Meshopt 几何压缩，总体积由 265.2 MB 降至 2.40 MB（`bunny.glb` 362 KB / 21.5k 面、`crocodile.glb` 670 KB / 30.9k 面、`puppy.glb` 860 KB / 42.9k 面、`tiger.glb` 572 KB / 20.7k 面）。
+  - 角色预设与自动异步加载：更新 `types.ts`、`AnimalPieceFactory.ts` 为团子萌兔、元气小鳄、福气萌犬、威风小虎 4 位旅人；在 `modelLoader.ts` 注册 Three.js 内置 `MeshoptDecoder` 并针对奶油展陈灯光校准金属度/粗糙度；在 `SceneManager.ts` 与 `PlayerPiece.ts` 自动触发异步加载、缩放归一化与底座贴合。
+  - 8 套随机不重复 AI 性格池：重构 `aiProfiles.ts` 建立 8 套流派数组（稳健守财、激进抢地、枢纽精算、地标大亨、基建狂魔、精明淘金、热血赌徒、现金掌柜），通过 Fisher-Yates 洗牌算法在每局 `GameEngine.startNewGame` 为所有 AI 席位抽取互不重复的性格组合，同步写入开局日志、资产栏徽章与 `localStorage` 存档迁移逻辑。
+  - 端到端实拍验证：`npm run build`（3.40s）0 报错通过；无头 Google Chrome 实测 4 个 `.glb` 均返回 200 且正常解码渲染，3 倍放大检视确认朝向一致、脚底严密贴合黄铜底座、2×2 站位无穿模，AI 性格徽章随机且互不重复，控制台 0 报错。
 - **全项目高价值打磨（质感、辨识度与交互体验升级）**：
   - 色彩与层次重构：重新调校 `src/game/boardData.ts` 八大区域传统矿物马卡龙色板（消除邻近蓝/绿色混淆），并将 `ProceduralMaterials.ts` / `BoardBuilder.ts` / `SceneManager.ts` / `main.css` 升级为暖燕麦亚麻桌面（`#EAE0D1`）+ 蜂蜜胡桃木倒角棋盘框（`#CCA77C`）+ 暖象牙瓷格面，显著提升展陈级主体与背景分离度。
   - 3D 细节精度升级：校准 `DiceController.ts` 单骰贴地高度（`restY = 1.052` / `shadowY = 0.538`）使其严丝合缝坐落于青釉水盘；为 `PropertyVisuals.ts` 3 级地标酒店新增缓缓旋转悬浮的镀金钻石冠标识，高额过路费地标一目了然。
@@ -62,6 +67,6 @@
 - **初始化**：完成需求对齐，创建 `README.md`、`PROMPT.md`、`AGENTS.md`、`PROGRESS.md`。
 
 ## 待办与注意事项
-- 模型目录预留在 `public/models/`，后续用户会放入 AI 生成的 `.glb` 动物棋子。
-- `BoardBuilder` 已内置 `getTileSlotPosition(tileId, playerSlot)`、`getTileOutwardNormal(tileId)` 与 `setTileOwnerVisual(tileId, colorHex)`，阶段 2/3 可直接复用。
-- 中央沙盘南侧水盘与“中国之旅”铭牌区域留出了开阔空间，阶段 3 投掷 3D 骰子时可落在中央区域避免穿模。
+- 4 个 3D 棋子模型已轻量化并落地在 `public/models/`（`bunny.glb`、`crocodile.glb`、`puppy.glb`、`tiger.glb`），使用 Meshopt 压缩；后续如需替换新模型，直接覆盖同名文件即可自动对齐底座。
+- `BoardBuilder` 已内置 `getTileSlotPosition(tileId, playerSlot)`、`getTileOutwardNormal(tileId)` 与 `setTileOwnerVisual(tileId, colorHex)`。
+- 中央沙盘南侧水盘与“中国之旅”铭牌区域留出了开阔空间，单颗 3D 骰子落在该区域无穿模。

@@ -1,4 +1,4 @@
-import { AI_PERSONALITIES } from '../game/aiProfiles';
+import { getAiPersonalityById } from '../game/aiProfiles';
 import { BOARD_TILES } from '../game/boardData';
 import { soundEffects } from '../game/soundEffects';
 import type {
@@ -355,7 +355,7 @@ export class GameHud {
         badgeText = '回合';
       }
 
-      const aiProfile = AI_PERSONALITIES[player.preset.kind];
+      const aiProfile = getAiPersonalityById(player.aiPersonalityId);
       const roleLabel = player.control === 'human' ? '人类' : `AI·${aiProfile.tag}`;
 
       const btn = document.createElement('button');

@@ -74,9 +74,9 @@ export function createProceduralAnimalMesh(kind: AnimalKind, scarfColorHex: stri
     parent.add(bell);
   };
 
-  if (kind === 'panda') {
-    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xfbf8f1, roughness: 0.34, metalness: 0.03 });
-    const inkMat = new THREE.MeshStandardMaterial({ color: 0x36312e, roughness: 0.48, metalness: 0.04 });
+  if (kind === 'crocodile') {
+    const ivoryMat = new THREE.MeshStandardMaterial({ color: 0xd9ead9, roughness: 0.34, metalness: 0.03 });
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x5c9475, roughness: 0.44, metalness: 0.04 });
 
     // Chubby pear-shaped torso
     const body = new THREE.Mesh(new THREE.SphereGeometry(0.25, 18, 16), ivoryMat);
@@ -150,7 +150,7 @@ export function createProceduralAnimalMesh(kind: AnimalKind, scarfColorHex: stri
     return root;
   }
 
-  if (kind === 'fox') {
+  if (kind === 'tiger') {
     const furMat = new THREE.MeshStandardMaterial({ color: 0xe39662, roughness: 0.38, metalness: 0.02 });
     const creamMat = new THREE.MeshStandardMaterial({ color: 0xfbf5ea, roughness: 0.42, metalness: 0.02 });
     const earInnerMat = new THREE.MeshStandardMaterial({ color: 0xf4c4b2, roughness: 0.55 });
@@ -236,7 +236,7 @@ export function createProceduralAnimalMesh(kind: AnimalKind, scarfColorHex: stri
     return root;
   }
 
-  if (kind === 'rabbit') {
+  if (kind === 'bunny') {
     const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xfdfaf4, roughness: 0.3, metalness: 0.03 });
     const innerEarMat = new THREE.MeshStandardMaterial({ color: 0xf4c5c4, roughness: 0.52 });
 

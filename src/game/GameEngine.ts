@@ -1,4 +1,9 @@
-import { evaluateAiBuy, evaluateAiUpgrade } from './aiProfiles';
+import {
+  drawUniqueAiPersonalities,
+  evaluateAiBuy,
+  evaluateAiUpgrade,
+  getAiPersonalityById
+} from './aiProfiles';
 import { BOARD_TILES } from './boardData';
 import { drawEventCard } from './eventCards';
 import { soundEffects } from './soundEffects';
@@ -66,13 +71,20 @@ export class GameEngine {
     this.nextLogId = 1;
     this.actedThisRound.clear();
 
+    // Draw unique non-repeating AI personalities from the 8-profile pool for all AI seats
+    const aiCount = config.players.filter((p) => p.control === 'ai').length;
+    const drawnPersonalities = drawUniqueAiPersonalities(aiCount);
+    let aiCursor = 0;
+
     this.players = config.players.map((pCfg, idx) => {
       const basePreset = CHARACTER_PRESETS.find((c) => c.id === pCfg.presetId) ?? CHARACTER_PRESETS[idx % 4];
       const preset = { ...basePreset, id: idx };
+      const aiPersonalityId = pCfg.control === 'ai' ? drawnPersonalities[aiCursor++] : undefined;
       return {
         id: idx,
         preset,
         control: pCfg.control,
+        aiPersonalityId,
         cash: config.startingCash,
         tileId: 0,
         restTurns: 0,
@@ -99,6 +111,12 @@ export class GameEngine {
 
     const modeDesc = this.maxRounds > 0 ? `上限 ${this.maxRounds} 完整回合` : '淘汰制（决出最后胜者）';
     this.pushLog(`新局开启！共 ${this.players.length} 位旅人，${modeDesc}。`);
+    const aiRoster = this.players
+      .filter((p) => p.control === 'ai')
+      .map((p) => `${p.preset.name}（${getAiPersonalityById(p.aiPersonalityId).tag}）`);
+    if (aiRoster.length > 0) {
+      this.pushLog(`本局随机 AI 流派：${aiRoster.join('、')}`);
+    }
     this.persistProgress();
     this.emitState();
 

@@ -30,7 +30,17 @@ export interface TileData {
   description: string;
 }
 
-export type AnimalKind = 'panda' | 'fox' | 'rabbit' | 'shiba';
+export type AnimalKind = 'bunny' | 'crocodile' | 'puppy' | 'tiger';
+
+export type AiPersonalityId =
+  | 'steady_tycoon'
+  | 'aggressive_raider'
+  | 'hub_collector'
+  | 'luxury_mogul'
+  | 'builder_architect'
+  | 'bargain_hunter'
+  | 'gambler_sprinter'
+  | 'miser_banker';
 
 export interface PlayerPalette {
   id: number;
@@ -46,53 +56,59 @@ export interface CharacterPreset {
   title: string;
   color: string;
   accent: string;
-  /** Reserved path under public/models/ for optional external .glb replacement */
+  /** Path under public/models/ for external 3D .glb figurine */
   glbPath: string;
+  /** Optional Y-axis rotation offset (radians) to align model front with +Z */
+  modelYawOffset?: number;
 }
 
 export const PLAYER_PALETTES: PlayerPalette[] = [
   { id: 0, name: '蜜桃红', color: '#D87A74', accent: '#B85A54' },
-  { id: 1, name: '晴空蓝', color: '#6D9EC0', accent: '#4C7C9E' },
-  { id: 2, name: '抹茶绿', color: '#73A888', accent: '#528667' },
-  { id: 3, name: '琥珀黄', color: '#D9AB5B', accent: '#B5873B' }
+  { id: 1, name: '青玉绿', color: '#67A688', accent: '#498468' },
+  { id: 2, name: '晴空蓝', color: '#6D9EC0', accent: '#4C7C9E' },
+  { id: 3, name: '琥珀金', color: '#D9A44E', accent: '#B37E2E' }
 ];
 
 export const CHARACTER_PRESETS: CharacterPreset[] = [
   {
     id: 0,
-    kind: 'panda',
-    name: '滚滚熊猫',
-    title: '国宝旅人',
+    kind: 'bunny',
+    name: '团子萌兔',
+    title: '月宫旅人',
     color: '#D87A74',
     accent: '#B85A54',
-    glbPath: '/models/panda.glb'
+    glbPath: '/models/bunny.glb',
+    modelYawOffset: 0
   },
   {
     id: 1,
-    kind: 'fox',
-    name: '赤狐小侠',
-    title: '轻功行者',
-    color: '#6D9EC0',
-    accent: '#4C7C9E',
-    glbPath: '/models/fox.glb'
+    kind: 'crocodile',
+    name: '元气小鳄',
+    title: '江河行者',
+    color: '#67A688',
+    accent: '#498468',
+    glbPath: '/models/crocodile.glb',
+    modelYawOffset: 0
   },
   {
     id: 2,
-    kind: 'rabbit',
-    name: '玉兔团子',
-    title: '月宫食客',
-    color: '#73A888',
-    accent: '#528667',
-    glbPath: '/models/rabbit.glb'
+    kind: 'puppy',
+    name: '福气萌犬',
+    title: '招财旅伴',
+    color: '#6D9EC0',
+    accent: '#4C7C9E',
+    glbPath: '/models/puppy.glb',
+    modelYawOffset: 0
   },
   {
     id: 3,
-    kind: 'shiba',
-    name: '福气金柴',
-    title: '招财掌柜',
-    color: '#D9AB5B',
-    accent: '#B5873B',
-    glbPath: '/models/shiba.glb'
+    kind: 'tiger',
+    name: '威风小虎',
+    title: '山林大亨',
+    color: '#D9A44E',
+    accent: '#B37E2E',
+    glbPath: '/models/tiger.glb',
+    modelYawOffset: 0
   }
 ];
 
@@ -102,6 +118,8 @@ export interface PlayerState {
   id: number;
   preset: CharacterPreset;
   control: PlayerControlType;
+  /** Randomly drawn unique AI personality assigned per match for AI-controlled players */
+  aiPersonalityId?: AiPersonalityId;
   cash: number;
   tileId: number;
   restTurns: number;

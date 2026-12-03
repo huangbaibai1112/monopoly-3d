@@ -129,6 +129,7 @@ export class SceneManager {
       piece.setFacingYaw(startYaw);
       this.scene.add(piece.group);
       this.pieces.push(piece);
+      void piece.tryLoadExternalModel();
     }
 
     this.layoutTileOccupancy(0, true);

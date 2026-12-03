@@ -1,4 +1,10 @@
-import type { GameLogEntry, PlayerState, PropertyState } from './types';
+import { drawUniqueAiPersonalities } from './aiProfiles';
+import {
+  CHARACTER_PRESETS,
+  type GameLogEntry,
+  type PlayerState,
+  type PropertyState
+} from './types';
 
 const SAVE_STORAGE_KEY = 'monopoly3d_save_v1';
 
@@ -39,8 +45,30 @@ export function loadGameRecord(): SavedGameRecord | null {
     ) {
       return null;
     }
+
+    const validKinds = new Set(CHARACTER_PRESETS.map((c) => c.kind));
+    const fallbackPersonalities = drawUniqueAiPersonalities(parsed.players.length);
+    let aiIdx = 0;
+
+    const normalizedPlayers: PlayerState[] = parsed.players.map((p, idx) => {
+      const basePreset = validKinds.has(p.preset?.kind)
+        ? CHARACTER_PRESETS.find((c) => c.kind === p.preset.kind) ?? CHARACTER_PRESETS[idx % 4]
+        : CHARACTER_PRESETS[idx % 4];
+      const aiPersonalityId =
+        p.control === 'ai' ? (p.aiPersonalityId ?? fallbackPersonalities[aiIdx++]) : undefined;
+      return {
+        ...p,
+        preset: { ...basePreset, id: p.id },
+        aiPersonalityId
+      };
+    });
+
     const normalizedLastDice = typeof parsed.lastDice === 'number' ? parsed.lastDice : null;
-    return { ...(parsed as SavedGameRecord), lastDice: normalizedLastDice };
+    return {
+      ...(parsed as SavedGameRecord),
+      players: normalizedPlayers,
+      lastDice: normalizedLastDice
+    };
   } catch {
     return null;
   }
